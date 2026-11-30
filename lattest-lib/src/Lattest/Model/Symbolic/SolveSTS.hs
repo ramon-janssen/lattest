@@ -54,7 +54,7 @@ import List.Shuffle(shuffle)
 import System.Random(RandomGen)
 import Data.Maybe (mapMaybe, catMaybes)
 import Data.Some (mapSome)
-import Lattest.Exec.Testing (Verdict (..), TestController (..), InconclusiveReason (..), TestControllerType(..))
+import Lattest.Exec.Testing (Verdict (..), TestController (..), InconclusiveReason (..))
 import Control.Monad (forM)
 import qualified Data.Set as Set
 import Data.Type.Equality ((:~:)(..))
@@ -129,7 +129,7 @@ interactsToGuard f intrpr interacts = f (treeToGuard intrpr f interacts BM.<#> s
     map a symbolic execution tree to the path condition for a given sequence of interactions, where 
     the monadic branching at each step is collapsed with @f@.
 -}
-treeToGuard :: (BM.BoundedMonad m, Ord i, Ord o, Ord loc, forall a. Ord a => Ord (m a), Foldable m, forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc))
+treeToGuard :: (BM.BoundedMonad m, Ord i, Ord o, Ord loc, forall a. Ord a => Ord (m a), Foldable m, forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc), STSFoo foo loc i o)
     => AutIntrpr m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (GateValue g)
     -> (m SymGuard
     -> SymGuard)
@@ -170,7 +170,7 @@ seTree :: (BM.BoundedMonad m, Ord i, Ord loc, forall a. Ord a => Ord (m a), Ord 
 seTree intrpr =
   let smlocs = intrpStateToSym BM.<#> stateConf intrpr
   in (seTree' intrpr . (0,)) BM.<#> smlocs
-seTree' :: forall m i o loc g foo
+seTree' :: forall m i o loc foo
          . (BM.BoundedMonad m, Ord loc, forall a. Ord a => Ord (m a), Foldable m, T foo i o ~ IOSymInteract i o, Tdest foo ~ STStdest, Q foo loc ~ IntrpState loc)
         => AutIntrpr m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (GateValue g)
         -> (Int, SymIntrpState loc)
@@ -256,11 +256,11 @@ giveOutputOffline (OfflineTests m _) (GateValue o os) = case m Map.!? o of
       Only -> Right Fail
       Inconclusiv -> Right $ Inconclusive OutputNotInOfflineTest
 
-offlineTests :: forall g m loc i o state r foo
-              . (RandomGen g, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), BM.BooleanConfiguration m, Ord i, Ord o, Foldable m, Ord loc, Ord (m (IntrpState loc)), IOAfter m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), Show loc, Show i, Show o, Show (m (STStdest, loc)), Show (m (IntrpState loc)), Show (SymIntrpState loc), STSFoo foo loc i o, Act foo i o ~ IOGateValue i o, TCI foo i ~ GateValue i)
+offlineTests :: forall g m loc i o state r foo i'
+              . (RandomGen g, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), BM.BooleanConfiguration m, Ord i, Ord o, Foldable m, Ord loc, Ord (m (IntrpState loc)), IOAfter m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), Show loc, Show i, Show o, Show (m (STStdest, loc)), Show (m (IntrpState loc)), Show (SymIntrpState loc), STSFoo foo loc i o, Act foo i o ~ IOGateValue i o, i' ~ GateValue i)
              => Int -- ^ the number of additional solutions to pick output values randomly from, besides the first one the SMT solver finds
              -> AutIntrpr      m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o)
-             -> TestController m loc i o foo state r -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o) state (GateValue i) r
+             -> TestController m loc (Q foo loc) (T foo i o) (Tdest foo) (Act foo i o) state i' r  -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o) state (GateValue i) r
              -> (state -> r)
              -> StateT g IO (OfflineTests i o r)
 offlineTests extraSolutions intrpr tc inputforbidden
@@ -317,10 +317,10 @@ offlineTests extraSolutions intrpr tc inputforbidden
   pure $ OfflineTests o i
   where
     handleAction :: IOGateValue i o
-                 ->   TestController m loc i o foo state r -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o) state (GateValue i) r
+                 ->   TestController m loc (Q foo loc) (T foo i o) (Tdest foo) (Act foo i o) state i' r -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o) state (GateValue i) r
                  ->   AutIntrpr      m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o)
                  -> IO (Either
-                    ( TestController m loc i o foo state r -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o) state (GateValue i) r
+                    ( TestController m loc (Q foo loc) (T foo i o) (Tdest foo) (Act foo i o) state i' r -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o) state (GateValue i) r
                     , AutIntrpr      m loc i o foo ) --(IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o))
                     r)
     handleAction x t i = updateTestController t (testControllerState t) i x (stateConf i) >>= \case
@@ -329,7 +329,7 @@ offlineTests extraSolutions intrpr tc inputforbidden
 
 -- | Given an OfflineTests, checks whether it is a trace (no branching), and returns it together with its verdict.
 -- For outputs, it returns both the given output and the starting location.
-toTrace :: (IntrprConstraint foo q t tdest act loc i o, tdest ~ STStdest, forall a. Ord a => Ord (m a), BM.BooleanConfiguration m, Ord i, Ord o, Foldable m, Ord loc, Ord (m (IntrpState loc)), IOAfter m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o))
+toTrace :: (IntrprConstraint foo q t tdest act loc i o, tdest ~ STStdest, forall a. Ord a => Ord (m a), BM.BooleanConfiguration m, Ord i, Ord o, Foldable m, Ord loc, Ord (m (IntrpState loc)), IOAfter m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), act ~ IOGateValue i o, STSFoo foo loc i o)
         => AutIntrpr      m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o)
         -> OfflineTests i o r
         -> Maybe ([IOAct (GateValue i) (o, OnlyOrInconclusive, [Some Constant], m (IntrpState loc))], r)

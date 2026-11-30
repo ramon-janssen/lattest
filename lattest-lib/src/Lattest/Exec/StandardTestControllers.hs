@@ -61,7 +61,7 @@ printState
 )
 where
 
-import Lattest.Exec.Testing(TestController(..), TestControllerType(..))
+import Lattest.Exec.Testing(TestController(..))
 import Lattest.Model.Alphabet(TestChoice, IOAct(..), actToChoice, SymInteract(..), IOSymInteract, GateValue(..), IOGateValue, IOSuspGateValue, isInputInteract, isOutputInteract)
 import Lattest.Model.Automaton(AutIntrpr(..), AutSyntax(..), StepSemantics, FiniteMenu, specifiedMenu, stateConf, IntrpState(..), STStdest, After, after)
 import Lattest.Model.BoundedMonad(isConclusive, BoundedConfiguration, BooleanConfiguration)
@@ -78,10 +78,11 @@ import qualified Data.Map as Map
 {- |
     'Testselector's are test controllers that are only concerned with selecting inputs for testing. They do not return any testing results.
 -}
+type TestSelector m loc q t tdest act s i = TestController m loc q t tdest act s i ()
 -- type TestSelector m loc i o foo state = TestController m loc i o foo state ()
-data TestSelector
-instance TestControllerType TestSelector where
-  type TCI TestSelector i = () -- TODO: not right; should be i or gatevalue i, so we need multiple versions of TestSelector, and another typeclass to abstract over them?
+-- data TestSelector
+-- instance TestControllerType TestSelector where
+--   type TCI TestSelector i = () -- TODO: not right; should be i or gatevalue i, so we need multiple versions of TestSelector, and another typeclass to abstract over them?
 
 {- |
     Create a 'TestSelector'. Requires one function to select an input, also updating the state, and one function to update the state when observing
@@ -265,10 +266,10 @@ andThen tester1 tester2 =
     'StopCondition's are test controllers that are only concerned with deciding whether to continue testing after observing an action. They do not
     select inputs or return any testing results.
 -}
--- TODO: maybe I want this, and the intrpr ones that are now constraint synonyms, to be the actual singleton datatypes with type family instances
-data StopCondition
-instance TestControllerType StopCondition where
-  type TCI StopCondition _ = ()
+type StopCondition m loc q t tdest act s = TestController m loc q t tdest act s () ()
+-- data StopCondition
+-- instance TestControllerType StopCondition where
+--   type TCI StopCondition _ = ()
 -- type StopCondition m loc i o foo state = TestController m loc i o foo state () -- TODO: TCI foo i ~ ()
 
 {- |

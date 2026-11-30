@@ -40,7 +40,7 @@ runExperiment,
     * [/Jan Tretmans/, Model based testing with labelled transition systems (Formal Methods and Testing), 2008](https://repository.ubn.ru.nl/bitstream/handle/2066/72680/72680.pdf)
 -}
 TestController(..),
-TestControllerType(..),
+-- TestControllerType(..),
 makeTester,
 RunTester(..),
 runLTSTester,
@@ -86,24 +86,25 @@ data InconclusiveReason = AutomatonException AutomatonException | OutputNotInOff
     Results can be used to record additional information that the tester is interested in, depending on the controller implementation.
     For example, the actions observed during a testing experiment, or whether certain coverage criteria were achieved during the experiment.
 -}
-data TestController m loc i o foo state r = TestController {
+-- data TestController m loc i o foo state r = TestController {
+data TestController m loc q t tdest act state i r = TestController {
     -- | Any state that the controller needs for its decision making duties.
     testControllerState :: state,
     {- |
         Select a test based on test controller state, the specification (in its current state), and previous specification configuration.
         Either select a new controller state and a input, /or/ stop testing and return a result from the controller.
     -}
-    selectTest :: (TestChoice (TCI foo i) (Act foo i o)) => state -> AutIntrpr m loc i o foo -> m (Q foo loc) -> IO (Either (TCI foo i, state) r),
+    selectTest :: forall i' o foo. act ~ Act foo i' o => (TestChoice i act) => state -> AutIntrpr m loc i' o foo -> m (Q foo loc) -> IO (Either (i, state) r),
     {- |
         Handle a transition. Passes the intrpr after the transition, and its state configuration before the transition.
     -}
-    updateTestController :: state -> AutIntrpr m loc i o foo -> Act foo i o -> m (Q foo loc) -> IO (Either state r),
+    updateTestController :: forall i' o foo. act ~ Act foo i' o => state -> AutIntrpr m loc i' o foo -> act -> m (Q foo loc) -> IO (Either state r),
     -- | Handle the end of the action stream, i.e. the other end closing, ending the experiment.
     handleTestClose :: state -> IO r
     }
 
-class TestControllerType tct where
-  type family TCI tct i
+-- class TestControllerType tct where
+--   type family TCI tct i
 
 
 {- |
@@ -111,8 +112,8 @@ class TestControllerType tct where
     are supplied to the system under test, and whether to continue or stop testing. The automaton specification model is used to infer whether
     observed actions are allowed or not, and to return a verdict in case of forbidden or underspecified observations.
 -}
-makeTester :: forall m loc q t tdest act i o foo state r. (IOAfter m loc foo i o tdest, StepSemantics m loc q t tdest act, TestChoice (TCI foo i) act, IntrprConstraint foo q t tdest act loc i o) =>
-    AutIntrpr m loc i o foo -> TestController m loc i o foo state r -> ActionController act (TCI foo i) (Verdict, r) (AutIntrpr m loc i o foo, TestController m loc i o foo state r)
+makeTester :: forall m loc q t tdest act i o foo state r. (IOAfter m loc foo i o tdest, StepSemantics m loc q t tdest act, TestChoice i act, IntrprConstraint foo q t tdest act loc i o) =>
+    AutIntrpr m loc i o foo -> TestController m loc q t tdest act state i r -> ActionController act i (Verdict, r) (AutIntrpr m loc i o foo, TestController m loc q t tdest act state i r)
 makeTester initSpec initTestController = ActionController {
     controllerState = (initSpec, initTestController),
     select = makeSelect,
@@ -120,16 +121,16 @@ makeTester initSpec initTestController = ActionController {
     handleClose = makeHandleClose
     }
     where
-        makeSelect :: (AutIntrpr m loc i o foo, TestController m loc i o foo state r)
-                   -> IO (Either (TCI foo i, (AutIntrpr m loc i o foo, TestController m loc i o foo state r)) (Verdict, r))
+        makeSelect :: (AutIntrpr m loc i o foo, TestController m loc q t tdest act state i r)
+                   -> IO (Either (i, (AutIntrpr m loc i o foo, TestController m loc q t tdest act state i r)) (Verdict, r))
         makeSelect (spec, testController) = do
             next <- selectTest testController (testControllerState testController) spec (stateConf spec)
             case next of
                 Right r -> return $ Right (pToVerd $ stateConf spec, r)
                 Left (i, state') -> return $ Left (i, (spec, testController { testControllerState = state' }))
-        makeUpdate :: (AutIntrpr m loc i o foo, TestController m loc i o foo state r)
+        makeUpdate :: (AutIntrpr m loc i o foo, TestController m loc q t tdest act state i r)
                    -> act
-                   -> IO (Either (AutIntrpr m loc i o foo, TestController m loc i o foo state r) (Verdict, r))
+                   -> IO (Either (AutIntrpr m loc i o foo, TestController m loc q t tdest act state i r) (Verdict, r))
         makeUpdate (spec, testController) act = do
             spec' <- ioAfter spec act
             confOrAutomatonException <- catchAutomatonException $ stateConf spec'
@@ -147,7 +148,7 @@ makeTester initSpec initTestController = ActionController {
                 Right e -> do
                     r <- handleTestClose testController (testControllerState testController)
                     return $ Right (Inconclusive $ AutomatonException e, r)
-        makeHandleClose :: (AutIntrpr m loc i o foo, TestController m loc i o foo state r) -> IO (Verdict, r)
+        makeHandleClose :: (AutIntrpr m loc i o foo, TestController m loc q t tdest act state i r) -> IO (Verdict, r)
         makeHandleClose (spec, testController) = do
             r <- handleTestClose testController (testControllerState testController)
             return (pToVerd $ stateConf spec, r)
@@ -210,18 +211,18 @@ class RunTester tdest where
   runTester
     :: RunnableTester m loc i o i' tdest foo
     => AutIntrpr m loc i o foo
-    -> TestController m loc i' o foo state r
+    -> TestController m loc (Q foo loc) (T foo i o) (Tdest foo) (Act foo i o) state i' r --i' o foo state r
     -> Adapter (Act foo i o) i'
     -> IO (Verdict, r)
 
 instance RunTester () where
-  type RunnableTester m loc i o i' () foo = (i ~ i', Tdest foo ~ (), T foo i o ~ IOAct i o, After m loc foo i o, TestChoice i' (Act foo i o), Ord loc, Ord (Q foo loc), Ord (m (Q foo loc)), Show i, Show o, Show loc, Show (T foo i o), Show (m ((),loc)), Foldable m, i' ~ TCI foo i)
+  type RunnableTester m loc i o i' () foo = (i ~ i', Tdest foo ~ (), T foo i o ~ IOAct i o, After m loc foo i o, TestChoice i' (Act foo i o), Ord loc, Ord (Q foo loc), Ord (m (Q foo loc)), Show i, Show o, Show loc, Show (T foo i o), Show (m ((),loc)), Foldable m)
   runTester intrpr
     | not (sanityCheckLTS intrpr) = error "check failed"
     | otherwise = runLTSTester intrpr
 
 instance RunTester STStdest where
-  type RunnableTester m loc i o i' STStdest foo = (i ~ i', Tdest foo ~ STStdest, T foo i o ~ IOSymInteract i o, IOAfter m loc foo i o (Tdest foo), StepSemantics m loc (Q foo loc) (T foo i o) STStdest (Act foo i o), Show loc, Show i, Show o, Show (m (STStdest, loc)), Ord loc, Foldable m, TestChoice i' (Act foo i o), i' ~ TCI foo i)
+  type RunnableTester m loc i o i' STStdest foo = (i ~ i', Tdest foo ~ STStdest, T foo i o ~ IOSymInteract i o, IOAfter m loc foo i o (Tdest foo), StepSemantics m loc (Q foo loc) (T foo i o) STStdest (Act foo i o), Show loc, Show i, Show o, Show (m (STStdest, loc)), Ord loc, Foldable m, TestChoice i' (Act foo i o))
   runTester intrpr
     | not (sanityCheckSTS intrpr) = error "check failed"
     | otherwise = runSTSTester intrpr
@@ -229,14 +230,14 @@ instance RunTester STStdest where
 {- |
     runTester specialized to LTS models, and without running the sanity checks.
 -}
-runLTSTester :: (After m loc foo i o, TestChoice i' (Act foo i o), Ord (Q foo loc), Ord (m (Q foo loc)), Tdest foo ~ (), i ~ i', TCI foo i ~ i') =>
-    AutIntrpr m loc i o foo -> TestController m loc i' o foo state r -> Adapter (Act foo i o) i' -> IO (Verdict, r)
+runLTSTester :: (After m loc foo i o, TestChoice i' (Act foo i o), Ord (Q foo loc), Ord (m (Q foo loc)), Tdest foo ~ (), i ~ i') =>
+    AutIntrpr m loc i o foo -> TestController m loc (Q foo loc) (T foo i o) (Tdest foo) (Act foo i o) state i' r -> Adapter (Act foo i o) i' -> IO (Verdict, r)
 runLTSTester spec testSelection = runExperiment (makeTester spec testSelection)
 
 {- |
     runTester specialized to STS models, and without running the sanity checks.
 -}
-runSTSTester :: (IOAfter m loc foo i o tdest, StepSemantics m loc q t STStdest act, TestChoice (TCI foo i) act, Tdest foo ~ STStdest, act ~ Act foo i o, t ~ T foo i o, q ~ Q foo loc) =>
-    AutIntrpr m loc i o foo -> TestController m loc i o foo state r -> Adapter act (TCI foo i) -> IO (Verdict, r)
+runSTSTester :: (IOAfter m loc foo i o tdest, StepSemantics m loc q t STStdest act, TestChoice i act, Tdest foo ~ STStdest, act ~ Act foo i o, t ~ T foo i o, q ~ Q foo loc) =>
+    AutIntrpr m loc i o foo -> TestController m loc q t tdest act state i r -> Adapter act i -> IO (Verdict, r)
 runSTSTester spec testSelection = runExperiment (makeTester spec testSelection)
 
