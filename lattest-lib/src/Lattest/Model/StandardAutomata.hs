@@ -309,8 +309,6 @@ interpretInputAttemptConcrete :: (BoundedMonad m, Ord i, Ord o, Ord loc)
 interpretInputAttemptConcrete = flip interpret id
 
 -- | Semantics of automata in which syntactical states and actions are directly interpreted as literal, semantical states and actions, but with timeouts and input failures as possible observations.
--- type ConcreteSuspInputAttemptAutIntrpr m q i o = AutIntrpr m q q (IOAct i o) () (SuspendedIF i o)
--- type ConcreteSuspInputAttemptAutFoo foo loc i o = (Q foo loc ~ loc, T foo i o ~ IOAct i o, Act foo i o ~ SuspendedIF i o, Tdest foo ~ ())
 data ConcreteSuspInputAttemptAut
 type ConcreteSuspInputAttemptAutIntrpr m loc i o = AutIntrpr m loc i o ConcreteSuspInputAttemptAut
 instance Intrpr ConcreteSuspInputAttemptAut where
@@ -327,9 +325,6 @@ interpretQuiescentInputAttemptConcrete = flip interpret id
 
 type STS m loc g = AutSyntax m loc (SymInteract g) STStdest
 type IOSTS m loc i o = STS m loc (IOAct i o)
-
--- type STSIntrp m loc g = AutIntrpr m loc (IntrpState loc) (SymInteract g) STStdest (GateValue g)
--- type IOSTSIntrp m loc i o = STSIntrp m loc (IOAct i o)
 
 data STSAut
 type IOSTSIntrp m loc i o = AutIntrpr m loc i o STSAut
