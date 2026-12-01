@@ -39,7 +39,7 @@ import Lattest.Exec.Testing(TestController(..), runTester,Verdict)
 import Lattest.Model.Alphabet(IOAct(..), IOSuspAct, Suspended(..), asSuspended, SymInteract (..), IOSymInteract, IOGateValue, GateValue(..), SymGuard)
 import Lattest.Model.Automaton(AutIntrpr(..),AutSyntax (..), After, TransitionMapping (..), STStdest(..), IntrpState(..), buildGateValuation, evalBool, implicitDestination, Intrpr (..))
 import Lattest.Model.BoundedMonad(Det(..), asConjunction, FreeLattice, ordBind, ordReturn)
-import Lattest.Model.StandardAutomata(ConcreteSuspAutIntrpr, accessSequences, interpretQuiescentConcrete, STSIntrpr, allLocations, symStep, ConcreteSuspAut, STSAut, STSFoo)
+import Lattest.Model.StandardAutomata(ConcreteSuspAutIntrpr, accessSequences, interpretQuiescentConcrete, IOSTSIntrp, allLocations, symStep, ConcreteSuspAut, STSAut, STSFoo)
 import Lattest.Model.Symbolic.SolveSymPrim(substituteInGuard, isGuardSatisfiable, solveGuardAmong, valuationToGateValue)
 
 import Control.Monad (forM, (>=>), filterM)
@@ -177,7 +177,6 @@ randomCoveringTestSelector
   :: forall m loc i o foo.
      (After m loc i o foo, Show i, Show o, Show loc, Ord i, Ord o, Ord (Q foo loc), Ord loc
      , foo ~ STSAut, m ~ FreeLattice)
-     -- , Tdest foo ~ STStdest, m ~ FreeLattice, T foo i o ~ IOSymInteract i' o, Q foo loc ~ IntrpState loc, Act foo i o ~ IOGateValue i' o, i ~ GateValue i') -- hardcoding to STS
   => AutIntrpr m loc i o foo
   -> Maybe (Set.Set (Switch loc i o))
   -> Int -- ^ the number of additional solutions to pick input values randomly from, besides the first one the SMT solver finds
@@ -189,7 +188,6 @@ randomCoveringTestSelectorFromSeed
   :: forall m loc i o i' foo.
      (After m loc i o foo, Show i, Show o, Show loc, Ord i, Ord o, Ord (Q foo loc), Ord loc
      , foo ~ STSAut, m ~ FreeLattice, i' ~ GateValue i)
-     -- , Tdest foo ~ STStdest, m ~ FreeLattice, T foo i o ~ IOSymInteract i' o, Q foo loc ~ IntrpState loc, Act foo i o ~ IOGateValue i' o, i ~ GateValue i') -- hardcoding to STS
   => AutIntrpr m loc i o foo
   -> Maybe (Set.Set (Switch loc i o))
   -> Int -- ^ the number of additional solutions to pick input values randomly from, besides the first one the SMT solver finds
@@ -201,7 +199,6 @@ randomCoveringTestSelectorFromGen
   :: forall m loc i o i' foo.
      (After m loc i o foo, Show i, Show o, Show loc, Ord i, Ord o, Ord (Q foo loc), Ord loc
      , foo ~ STSAut, m ~ FreeLattice, i' ~ GateValue i)
-     --, Tdest foo ~ STStdest, m ~ FreeLattice, T foo i o ~ IOSymInteract i' o, Q foo loc ~ IntrpState loc, Act foo i o ~ IOGateValue i' o, i ~ GateValue i') -- hardcoding to STS
   => AutIntrpr m loc i o foo
   -> Maybe (Set.Set (Switch loc i o))
   -> Int -- ^ the number of additional solutions to pick input values randomly from, besides the first one the SMT solver finds
@@ -251,7 +248,7 @@ randomCoveringTestSelectorFromGen intrpr mtocover extraSolutions g = selector (g
 data Switch loc i o = Switch loc (IOSymInteract i o) STStdest loc deriving (Eq, Ord, Show)
 
 -- | All switches present in the model.
-allSwitches :: (Ord loc, Ord i, Ord o) => STSIntrpr FreeLattice loc i o -> Set.Set (Switch loc i o)
+allSwitches :: (Ord loc, Ord i, Ord o) => IOSTSIntrp FreeLattice loc i o -> Set.Set (Switch loc i o)
 allSwitches intrpr = let syn = syntacticAutomaton intrpr
   in Set.fromList [ Switch l t td l' | l <- Set.toList (allLocations syn), (t, dests) <- Map.toList (transRel syn l), (td, l') <- toList dests ]
 
@@ -264,7 +261,7 @@ isInputSwitch _ = False
     which switches were taken, so none are reported.
 -}
 switchesTaken :: (Ord loc, Ord i, Ord o)
-  => STSIntrpr FreeLattice loc i o -> FreeLattice (IntrpState loc) -> IOGateValue i o -> Set.Set (Switch loc i o)
+  => IOSTSIntrp FreeLattice loc i o -> FreeLattice (IntrpState loc) -> IOGateValue i o -> Set.Set (Switch loc i o)
 switchesTaken intrpr mq gv@(GateValue _ vals) = case (asConjunction mq, asTransition (alphabet syn) gv) of
   (Right qs, Just t@(SymInteract _ vars)) -> Set.unions
     [ fromRight mempty $ asConjunction $ dests `ordBind` \(td@(STSLoc (g, _)), l') ->
@@ -316,7 +313,7 @@ prettyPrintInputCoverage enums fields icr = unlines $ concat
     grouped = Map.fromListWith (Map.unionWith (<>))
         [ (gate', Map.singleton guard [(varName v, prettyVal enums fields <$> Set.toList vals)]) | ICK gate' guard v :=> ICV _ vals <- DMap.toList icr ]
 
-observeInputCoverage :: (Show i, Ord loc, Ord i, Ord o, STSFoo foo loc i o) => TestObserver FreeLattice loc i o foo (InputCoverageReport i) (InputCoverageReport i)
+observeInputCoverage :: (Show i, Ord loc, Ord i, Ord o, STSFoo foo loc i o i o') => TestObserver FreeLattice loc i o foo (InputCoverageReport i) (InputCoverageReport i)
 observeInputCoverage = observer mempty update pure
   where
     update icr _ (GateValue (Out _) _) _ = pure icr
@@ -347,7 +344,6 @@ slowRandomInputCoverer
   :: forall m loc i o foo.
      (After m loc i o foo, Show i, Show o, Show loc, Ord i, Ord o, Ord (Q foo loc), Ord loc
      , foo ~ STSAut, m ~ FreeLattice)
-     -- , Tdest foo ~ STStdest, m ~ FreeLattice, T foo i o ~ IOSymInteract i o, Q foo loc ~ IntrpState loc, Act foo i o ~ IOGateValue i o) -- hardcoding to STS
   => AutIntrpr m loc i o foo
   -> Maybe (Set.Set (Switch loc i o))
   -> Int -- ^ the maximum number of steps

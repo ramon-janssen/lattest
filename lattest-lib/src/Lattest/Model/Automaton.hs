@@ -100,7 +100,6 @@ import qualified Data.Dependent.Map as DMap
 import Unsafe.Coerce (unsafeCoerce)
 import Control.Monad.Extra (anyM)
 import Lattest.Model.Symbolic.Internal.ExprDefs (fromConst)
-import Data.Kind (Constraint)
 
 ------------
 -- syntax --
@@ -145,12 +144,16 @@ trans aut loc t = case Map.lookup t (transRel aut loc) of
 
 
 
--- TODO: associated type families or top-level type families?
 class Intrpr intrprtype where
-  type family InterpretConstraint intrprtype loc i o :: Constraint
+  -- | The atomic state of the interpreter: generally either 'loc' (for LTSs) or 'IntrpState loc' (for STSs).
   type family Q intrprtype loc
+  -- | The transitions of the automaton: generally either 'IOAct i o' (for LTSs) or 'IOSymInteract i o' (for STSs).
   type family T intrprtype i o
+  -- | Transition destination: generally either '()' (for LTSs) or 'STStdest' (for STSs).
   type family Tdest intrprtype
+  {- | Action type: similar to the transitions, but for STSs this contains constants instead of variables,
+       and this is also where quiescence and input-failure are represented.
+  -}
   type family Act intrprtype i o
 type IntrprConstraint intrprtype q t tdest act loc i o = (q ~ Q intrprtype loc, t ~ T intrprtype i o, tdest ~ Tdest intrprtype, act ~ Act intrprtype i o)
 

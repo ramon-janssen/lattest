@@ -41,7 +41,6 @@ runExperiment,
     * [/Jan Tretmans/, Model based testing with labelled transition systems (Formal Methods and Testing), 2008](https://repository.ubn.ru.nl/bitstream/handle/2066/72680/72680.pdf)
 -}
 TestController(..),
--- TestControllerType(..),
 makeTester,
 RunTester(..),
 runLTSTester,
@@ -221,7 +220,7 @@ runLTSTester spec testSelection = runExperiment (makeTester spec testSelection)
 {- |
     runTester specialized to STS models, and without running the sanity checks.
 -}
-runSTSTester :: (IOAfter m loc foo i o tdest, StepSemantics m loc q t STStdest act, TestChoice i' act, Tdest foo ~ STStdest, act ~ Act foo i o, t ~ T foo i o, q ~ Q foo loc) =>
-    AutIntrpr m loc i o foo -> TestController m loc i o foo state i' r -> Adapter act i' -> IO (Verdict, r)
+runSTSTester :: (IOAfter m loc foo i o (Tdest foo), StepSemantics m loc (Q foo loc) (T foo i o) STStdest (Act foo i o), TestChoice i' (Act foo i o), Tdest foo ~ STStdest) =>
+    AutIntrpr m loc i o foo -> TestController m loc i o foo state i' r -> Adapter (Act foo i o) i' -> IO (Verdict, r)
 runSTSTester spec testSelection = runExperiment (makeTester spec testSelection)
 

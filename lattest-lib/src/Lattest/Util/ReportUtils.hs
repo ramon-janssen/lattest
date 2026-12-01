@@ -91,9 +91,9 @@ prettyTrace = map prettyOut
 {-|
     Append the given offline test to the given file as its pretty printed trace and verdict.
 -}
-appendTestTrace :: (STSFoo foo loc i o, forall a. Ord a => Ord (m a), BM.BooleanConfiguration m, Ord i, Ord o, Foldable m, Ord loc, Ord (m (IntrpState loc)), IOAfter m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), Show i, Show o, Show r, Show (m (IntrpState loc)))
+appendTestTrace :: (STSFoo foo loc i o i o, forall a. Ord a => Ord (m a), BM.BooleanConfiguration m, Ord i, Ord o, Foldable m, Ord loc, Ord (m (IntrpState loc)), IOAfter m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), Show i, Show o, Show r, Show (m (IntrpState loc)))
     => FilePath
-    -> AutIntrpr m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o)
+    -> AutIntrpr m loc i o foo
     -> OfflineTests i o r
     -> IO ()
 appendTestTrace file intrpr test = appendFile file $ show (fmap (first prettyTrace) (toTrace intrpr test)) ++ "\n"

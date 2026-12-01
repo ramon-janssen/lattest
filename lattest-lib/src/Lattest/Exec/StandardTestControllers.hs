@@ -81,10 +81,7 @@ import Lattest.Model.StandardAutomata (STSFoo)
 {- |
     'Testselector's are test controllers that are only concerned with selecting inputs for testing. They do not return any testing results.
 -}
-type TestSelector m loc i o foo s i' = TestController m loc i o foo s i' ()
--- data TestSelector
--- instance TestControllerType TestSelector where
---   type TCI TestSelector i = () -- TODO: not right; should be i or gatevalue i, so we need multiple versions of TestSelector, and another typeclass to abstract over them?
+type TestSelector m loc i o foo state i' = TestController m loc i o foo state i' ()
 
 {- |
     Create a 'TestSelector'. Requires one function to select an input, also updating the state, and one function to update the state when observing
@@ -108,8 +105,8 @@ selector state sel upd = TestController {
 {- |
     A 'TestSelector' that picks inputs uniformly pseudo-randomly from the outgoing transitions from the current state configuration.
 -}
-randomTestSelector :: (After m loc foo i o, FiniteMenu (T foo i o) (Act foo i o), Foldable m, TestChoice i (Act foo i o), Ord (Act foo i o), Ord (Q foo loc), Ord (m (Q foo loc)))
-    => IO (TestSelector m loc i o foo StdGen i)
+randomTestSelector :: (After m loc foo i o, FiniteMenu (T foo i o) (Act foo i o), Foldable m, TestChoice i' (Act foo i o), Ord (Act foo i o), Ord (Q foo loc), Ord (m (Q foo loc)))
+    => IO (TestSelector m loc i o foo StdGen i')
 randomTestSelector = randomTestSelectorFromGen <$> initStdGen
 
 {- |
@@ -138,7 +135,7 @@ randomTestSelectorFromGen g = selector g randomSelectTest (\s _ _ _ -> return $ 
     A 'TestSelector' that picks inputs uniformly pseudo-randomly from the outgoing transitions from the current state configuration. The data values
     are picked randomly among the first solution and up to the given number of additional solutions of the SMT solver.
 -}
-randomDataTestSelector :: (StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), BooleanConfiguration m, Foldable m, Ord i, Ord o, Ord loc, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc), STSFoo foo loc i o)
+randomDataTestSelector :: (StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), BooleanConfiguration m, Foldable m, Ord i, Ord o, Ord loc, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc), STSFoo foo loc i o i' o')
     => Int -> IO (TestSelector m loc i o foo StdGen (GateValue i))
 randomDataTestSelector extraSolutions = randomDataTestSelectorFromGen extraSolutions <$> initStdGen
 
@@ -146,7 +143,7 @@ randomDataTestSelector extraSolutions = randomDataTestSelectorFromGen extraSolut
     A 'TestSelector' that picks inputs uniformly pseudo-randomly from the outgoing transitions from the current state configuration, starting with
     the given random seed.
 -}
-randomDataTestSelectorFromSeed :: (StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), BooleanConfiguration m, Foldable m, Ord i, Ord o, Ord loc, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc), STSFoo foo loc i o)
+randomDataTestSelectorFromSeed :: (StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), BooleanConfiguration m, Foldable m, Ord i, Ord o, Ord loc, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc), STSFoo foo loc i o i' o')
     => Int -> Int -> TestSelector m loc i o foo StdGen (GateValue i)
 randomDataTestSelectorFromSeed extraSolutions i = randomDataTestSelectorFromGen extraSolutions (mkStdGen i)
 
@@ -154,11 +151,11 @@ randomDataTestSelectorFromSeed extraSolutions i = randomDataTestSelectorFromGen 
     A 'TestSelector' that picks input gates uniformly pseudo-randomly from the outgoing transitions from the current state configuration, based on the
     given random generator, with arbitrary data values as picked by the given SMT solver. Will immediately stop if it cannot find any possible data values for any input gate.
 -}
-randomDataTestSelectorFromGen :: (StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), BooleanConfiguration m, Foldable m, Ord i, Ord o, Ord loc, RandomGen g, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc), STSFoo foo loc i o)
+randomDataTestSelectorFromGen :: (StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), BooleanConfiguration m, Foldable m, Ord i, Ord o, Ord loc, RandomGen g, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc), STSFoo foo loc i o i' o')
     => Int -> g -> TestSelector m loc i o foo g (GateValue i)
 randomDataTestSelectorFromGen extraSolutions g = selector g solveRandomIfPossible (\s _ _ _ -> return $ Just s)
     where
-    solveRandomIfPossible :: (STSFoo foo loc i o, StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), BooleanConfiguration m, Foldable m, Ord i, Ord o, Ord loc, RandomGen g, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc))
+    solveRandomIfPossible :: (STSFoo foo loc i o i' o', StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), BooleanConfiguration m, Foldable m, Ord i, Ord o, Ord loc, RandomGen g, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc))
         => g -> AutIntrpr m loc i o foo -> m (IntrpState loc) -> IO (Maybe (GateValue i, g))
     solveRandomIfPossible g'' intrpr _ = do
         (maybeGateValue, g') <- solveRandomInput extraSolutions g'' maybeFromIOAct intrpr
@@ -174,7 +171,7 @@ randomDataTestSelectorFromGen extraSolutions g = selector g solveRandomIfPossibl
     A 'TestSelector' that picks input gates uniformly pseudo-randomly from the outgoing transitions from the current state configuration, with arbitrary
     data values as picked by the given SMT solver. See 'randomDataOrWaitForOutputTestSelectorFromGen' for details.
 -}
-randomDataOrWaitForOutputTestSelector :: (STSFoo foo loc i o, StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOSuspGateValue i o), BooleanConfiguration m, Foldable m, Ord i, Ord o, Ord loc, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc))
+randomDataOrWaitForOutputTestSelector :: (STSFoo foo loc i o i' o', StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOSuspGateValue i o), BooleanConfiguration m, Foldable m, Ord i, Ord o, Ord loc, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc))
     => Int -> Double -> IO (TestSelector m loc i o foo StdGen (Maybe (GateValue i)))
 randomDataOrWaitForOutputTestSelector extraSolutions pWait = do
     r <- initStdGen
@@ -184,7 +181,7 @@ randomDataOrWaitForOutputTestSelector extraSolutions pWait = do
     A 'TestSelector' that picks input gates uniformly pseudo-randomly from the outgoing transitions from the current state configuration, starting with
     the given random seed., with arbitrary data values as picked by the given SMT solver. See 'randomDataOrWaitForOutputTestSelectorFromGen' for details.
 -}
-randomDataOrWaitForOutputTestSelectorFromSeed :: (STSFoo foo loc i o, StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOSuspGateValue i o), BooleanConfiguration m, Foldable m, Ord i, Ord o, Ord loc, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc))
+randomDataOrWaitForOutputTestSelectorFromSeed :: (STSFoo foo loc i o i' o', StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOSuspGateValue i o), BooleanConfiguration m, Foldable m, Ord i, Ord o, Ord loc, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc))
     => Int -> Int -> Double -> TestSelector m loc i o foo StdGen (Maybe (GateValue i))
 randomDataOrWaitForOutputTestSelectorFromSeed extraSolutions i = randomDataOrWaitForOutputTestSelectorFromGen extraSolutions (mkStdGen i)
 
@@ -195,14 +192,14 @@ randomDataOrWaitForOutputTestSelectorFromSeed extraSolutions i = randomDataOrWai
     for an output value instead, with the givene probability (clamped to [0,1]). Will always wait for an output if it cannot find any possible data
     values for any input gate.
 -}
-randomDataOrWaitForOutputTestSelectorFromGen :: (STSFoo foo loc i o, StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOSuspGateValue i o), BooleanConfiguration m, Foldable m, Ord i, Ord o, Ord loc, RandomGen g, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc))
+randomDataOrWaitForOutputTestSelectorFromGen :: (STSFoo foo loc i o i' o', StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOSuspGateValue i o), BooleanConfiguration m, Foldable m, Ord i, Ord o, Ord loc, RandomGen g, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc))
     => Int -> g -> Double -> TestSelector m loc i o foo g (Maybe (GateValue i))
 randomDataOrWaitForOutputTestSelectorFromGen extraSolutions g pWait = selector g (solveRandomOrWait pWait) (\s _ _ _ -> return $ Just s)
     where
-    solveRandomOrWait :: (STSFoo foo loc i o, StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOSuspGateValue i o), BooleanConfiguration m, Foldable m, Ord i, Ord o, Ord loc, RandomGen g, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc))
+    solveRandomOrWait :: (STSFoo foo loc i o i' o', StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOSuspGateValue i o), BooleanConfiguration m, Foldable m, Ord i, Ord o, Ord loc, RandomGen g, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc))
         => Double
         -> g
-        -> AutIntrpr m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (IOSuspGateValue i' o)
+        -> AutIntrpr m loc i o foo
         -> m (IntrpState loc)
         -> IO (Maybe (Maybe (GateValue i), g))
     solveRandomOrWait pWait' g'' intrpr _ =
@@ -215,11 +212,11 @@ randomDataOrWaitForOutputTestSelectorFromGen extraSolutions g pWait = selector g
     maybeFromIFInteraction (SymInteract _ _) = Nothing
 
 solveRandomInput
-  :: (BM.BoundedMonad m, Foldable m, BooleanConfiguration m, Ord i, Ord o, Ord loc, RandomGen r, forall a. Ord a => Ord (m a), Show i, Show o, Show (SymIntrpState loc), forall a. Show a => Show (m a), STSFoo foo loc i o)
+  :: (BM.BoundedMonad m, Foldable m, BooleanConfiguration m, Ord i, Ord o, Ord loc, RandomGen r, forall a. Ord a => Ord (m a), Show i, Show o, Show (SymIntrpState loc), forall a. Show a => Show (m a), STSFoo foo loc i o i' o')
   => Int
   -> r
   -> (IOSymInteract i o -> Maybe (SymInteract sub))
-  -> AutIntrpr m loc i o foo --(IntrpState loc) (IOSymInteract i o) STStdest (GateValue g')
+  -> AutIntrpr m loc i o foo
   -> IO (Maybe (GateValue sub), r)
 solveRandomInput extraSolutions g f intrpr = do
     (maybeGateValue, g') <- solveRandomInteraction extraSolutions intrpr f g
@@ -278,10 +275,6 @@ andThen tester1 tester2 =
     select inputs or return any testing results.
 -}
 type StopCondition m loc i o foo s = TestController m loc i o foo s () ()
--- data StopCondition
--- instance TestControllerType StopCondition where
---   type TCI StopCondition _ = ()
--- type StopCondition m loc i o foo state = TestController m loc i o foo state () -- TODO: TCI foo i ~ ()
 
 {- |
     Create a state-based stop condition, starting in the given initial state. The provided function should provide either 'Just' a new state to continue
@@ -338,7 +331,7 @@ stopAfterSteps n = stopCondition n (\n' _ _ _ -> return $ if n' <= 1 then Nothin
     output that leads to a state with a choice between inputs and outputs, or to a state without outgoing outputs. If there is no such point
     within the given number of additional actions (the trailing cap), stop testing anyway.
 -}
-stopAfterStepsAtOutput :: forall m loc foo i o. (After m loc foo i o, Foldable m, Ord loc, Ord (m (IntrpState loc)), STSFoo foo loc i o)
+stopAfterStepsAtOutput :: forall m loc foo i o i' o'. (After m loc foo i o, Foldable m, Ord loc, Ord (m (IntrpState loc)), STSFoo foo loc i o i' o')
     => Int -> Int -> StopCondition m loc i o foo Int
 stopAfterStepsAtOutput cap trailingCap = stopCondition 0 $ \steps intrpr act mq -> return $
     let steps' = steps + 1

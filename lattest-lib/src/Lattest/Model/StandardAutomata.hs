@@ -78,16 +78,16 @@ interpretQuiescentInputAttemptConcrete,
 STS,
 IOSTS,
 STSFoo,
-STSIntrpr,
+IOSTSIntrp,
 STSAut,
--- STSIntrp,
--- IOSTSIntrp,
 accessSequences,
 interpretSTS,
--- SuspSTSIntrp,
+SuspSTSIntrp,
 interpretSTSQuiescent,
--- SuspInputAttemptSTSIntrp,
-interpretSTSQuiescentInputAttemptConcrete,
+InputAttemptSTSIntrp,
+interpretSTSInputAttempt,
+SuspInputAttemptSTSIntrp,
+interpretSTSQuiescentInputAttempt,
 allLocations
 )
 where
@@ -109,7 +109,7 @@ import Data.Set (Set)
 import Data.Bifunctor (Bifunctor(..))
 import Lattest.Model.Symbolic.Expr
 import qualified Data.List as List
-import Lattest.Model.Symbolic.SolveSTS (indexExpr, indexVar)
+import Lattest.Model.Symbolic.SolveSTS (indexExpr, indexVar, STSFoo)
 import Lattest.SMT (Some)
 import System.IO.Unsafe (unsafePerformIO)
 import Lattest.Model.Symbolic.SolveSymPrim (isGuardSatisfiable)
@@ -256,7 +256,6 @@ addStateAndAccSeq accMap q accSeq = case Map.lookup q accMap of
 data ConcreteAut
 type ConcreteAutIntrpr m loc i o = AutIntrpr m loc i o ConcreteAut
 instance Intrpr ConcreteAut where
-  type InterpretConstraint ConcreteAut loc i o = (Ord i, Ord o, Ord loc)
   type Q ConcreteAut loc = loc
   type T ConcreteAut i o = IOAct i o
   type Act ConcreteAut i o = IOAct i o
@@ -268,7 +267,7 @@ instance RunTester ConcreteAut where
     | otherwise = runLTSTester intrpr
 
 -- | Interpret syntactical states and actions directly as literal, semantical states and actions.
-interpretConcrete :: (BoundedMonad m, InterpretConstraint ConcreteAut loc i o)
+interpretConcrete :: (BoundedMonad m, Ord i, Ord o, Ord loc)
                   => AutSyntax m loc (IOAct i o) ()
                   -> ConcreteAutIntrpr m loc i o
 interpretConcrete = flip interpret id
@@ -277,7 +276,6 @@ interpretConcrete = flip interpret id
 data ConcreteSuspAut
 type ConcreteSuspAutIntrpr m loc i o = AutIntrpr m loc i o ConcreteSuspAut
 instance Intrpr ConcreteSuspAut where
-  type InterpretConstraint ConcreteSuspAut loc i o = (Ord i, Ord o, Ord loc)
   type Q ConcreteSuspAut loc = loc
   type T ConcreteSuspAut i o = IOAct i o
   type Act ConcreteSuspAut i o = IOSuspAct i o
@@ -290,7 +288,7 @@ instance RunTester ConcreteSuspAut where
 
 -- | Interpret syntactical states and actions are directly as literal, semantical states and actions, but with timeouts as possible output observations.
 interpretQuiescentConcrete
-  :: (BoundedMonad m, InterpretConstraint ConcreteSuspAut loc i o)
+  :: (BoundedMonad m, Ord i, Ord o, Ord loc)
   => AutSyntax m loc (IOAct i o) ()
   -> ConcreteSuspAutIntrpr m loc i o
 interpretQuiescentConcrete = flip interpret id
@@ -299,14 +297,13 @@ interpretQuiescentConcrete = flip interpret id
 data ConcreteInputAttemptAut
 type ConcreteInputAttemptAutIntrpr m loc i o = AutIntrpr m loc i o ConcreteInputAttemptAut
 instance Intrpr ConcreteInputAttemptAut where
-  type InterpretConstraint ConcreteInputAttemptAut loc i o = (Ord i, Ord o, Ord loc)
   type Q ConcreteInputAttemptAut loc = loc
   type T ConcreteInputAttemptAut i o = IOAct i o
   type Act ConcreteInputAttemptAut i o = IFAct i o
   type Tdest ConcreteInputAttemptAut = ()
 
 -- | Interpret syntactical states and actions are directly as literal, semantical states and actions, but with input failures as possible input observations.
-interpretInputAttemptConcrete :: (BoundedMonad m, InterpretConstraint ConcreteInputAttemptAut loc i o)
+interpretInputAttemptConcrete :: (BoundedMonad m, Ord i, Ord o, Ord loc)
   => AutSyntax m loc (IOAct i o) ()
   -> ConcreteInputAttemptAutIntrpr m loc i o
 interpretInputAttemptConcrete = flip interpret id
@@ -317,14 +314,13 @@ interpretInputAttemptConcrete = flip interpret id
 data ConcreteSuspInputAttemptAut
 type ConcreteSuspInputAttemptAutIntrpr m loc i o = AutIntrpr m loc i o ConcreteSuspInputAttemptAut
 instance Intrpr ConcreteSuspInputAttemptAut where
-  type InterpretConstraint ConcreteSuspInputAttemptAut loc i o = (Ord i, Ord o, Ord loc)
   type Q ConcreteSuspInputAttemptAut loc = loc
   type T ConcreteSuspInputAttemptAut i o = IOAct i o
   type Act ConcreteSuspInputAttemptAut i o = SuspendedIF i o
   type Tdest ConcreteSuspInputAttemptAut = ()
 
 -- | Interpret syntactical states and actions are directly as literal, semantical states and actions, but with timeouts and input failures as possible observations.
-interpretQuiescentInputAttemptConcrete :: (BoundedMonad m, InterpretConstraint ConcreteSuspInputAttemptAut loc i o)
+interpretQuiescentInputAttemptConcrete :: (BoundedMonad m, Ord i, Ord o, Ord loc)
   => AutSyntax m loc (IOAct i o) ()
   -> ConcreteSuspInputAttemptAutIntrpr m loc i o
 interpretQuiescentInputAttemptConcrete = flip interpret id
@@ -335,14 +331,9 @@ type IOSTS m loc i o = STS m loc (IOAct i o)
 -- type STSIntrp m loc g = AutIntrpr m loc (IntrpState loc) (SymInteract g) STStdest (GateValue g)
 -- type IOSTSIntrp m loc i o = STSIntrp m loc (IOAct i o)
 
--- | Any of the STS versions
--- TODO: make it also include susp and IF
-type STSFoo foo loc i o = (Tdest foo ~ STStdest, T foo i o ~ IOSymInteract i o, Q foo loc ~ IntrpState loc, Act foo i o ~ IOGateValue i o)
-
 data STSAut
-type STSIntrpr m loc i o = AutIntrpr m loc i o STSAut
+type IOSTSIntrp m loc i o = AutIntrpr m loc i o STSAut
 instance Intrpr STSAut where
-  type InterpretConstraint STSAut loc i o = ()
   type Q STSAut loc = IntrpState loc
   type T STSAut  i o = IOSymInteract i o
   type Act STSAut i o = IOGateValue i o
@@ -353,28 +344,57 @@ instance RunTester STSAut where
     | not (sanityCheckSTS intrpr) = error "check failed"
     | otherwise = runSTSTester intrpr
 
-interpretSTS :: (Ord loc, BoundedMonad m, Completable (GateValue g), g ~ IOAct i o) => STS m loc g -> Valuation -> STSIntrpr m loc i o
+interpretSTS :: (Ord loc, BoundedMonad m, Completable (GateValue g), g ~ IOAct i o) => STS m loc g -> Valuation -> IOSTSIntrp m loc i o
 interpretSTS sts initialValuation = interpret sts (`IntrpState` initialValuation)
 
--- note: not this is not the same as IOSTSIntrp m loc i (Suspended o) because the Interact does not get suspended
--- type SuspSTSIntrp m loc i o = AutIntrpr m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOSuspGateValue i o)
-type SuspSTSFoo foo loc i o = (Tdest foo ~ STStdest, T foo i o ~ IOSymInteract i o, Q foo loc ~ IntrpState loc, Act foo i o ~ IOSuspGateValue i o)
+data STSSusp
+type SuspSTSIntrp m loc i o = AutIntrpr m loc i o STSSusp
+instance Intrpr STSSusp where
+  type Q STSSusp loc = IntrpState loc
+  type T STSSusp  i o = IOSymInteract i o
+  type Act STSSusp i o = IOSuspGateValue i o
+  type Tdest STSSusp = STStdest
 
-interpretSTSQuiescent :: (Ord loc, BoundedMonad m, SuspSTSFoo foo loc i o) => IOSTS m loc i o -> Valuation -> AutIntrpr m loc i o foo --SuspSTSIntrp m loc i o
+instance RunTester STSSusp where
+  runTester intrpr
+    | not (sanityCheckSTS intrpr) = error "check failed"
+    | otherwise = runSTSTester intrpr
+
+interpretSTSQuiescent :: (Ord loc, BoundedMonad m) => IOSTS m loc i o -> Valuation -> SuspSTSIntrp m loc i o
 interpretSTSQuiescent sts initialValuation = interpret sts (`IntrpState` initialValuation)
 
--- note: not this is not the same as IOSTSIntrp m loc (InputAttempt i) o because the Interact does not get suspended
--- type InputAttemptSTSIntrp m loc i o = AutIntrpr m loc (IntrpState loc) (IOSymInteract i o) STStdest (IFGateValue i o)
-type InputAttemptSTSFoo foo loc i o = (Tdest foo ~ STStdest, T foo i o ~ IOSymInteract i o, Q foo loc ~ IntrpState loc, Act foo i o ~ IFGateValue i o)
+data STSIF
+type InputAttemptSTSIntrp m loc i o = AutIntrpr m loc i o STSIF
+instance Intrpr STSIF where
+  type Q STSIF loc = IntrpState loc
+  type T STSIF  i o = IOSymInteract i o
+  type Act STSIF i o = IFGateValue i o
+  type Tdest STSIF = STStdest
 
-interpretSTSInputAttempt :: (Ord loc, BoundedMonad m, InputAttemptSTSFoo foo loc i o) => IOSTS m loc i o -> Valuation -> AutIntrpr m loc i o foo
+instance RunTester STSIF where
+  runTester intrpr
+    | not (sanityCheckSTS intrpr) = error "check failed"
+    | otherwise = runSTSTester intrpr
+
+interpretSTSInputAttempt :: (Ord loc, BoundedMonad m) => IOSTS m loc i o -> Valuation -> SuspInputAttemptSTSIntrp m loc i o
 interpretSTSInputAttempt sts initialValuation = interpret sts (`IntrpState` initialValuation)
 
--- type SuspInputAttemptSTSIntrp m loc i o = AutIntrpr m loc (IntrpState loc) (IOSymInteract i o) STStdest (SuspendedIFGateValue i o)
-type SuspInputAttemptSTSFoo foo loc i o = (Tdest foo ~ STStdest, T foo i o ~ IOSymInteract i o, Q foo loc ~ IntrpState loc, Act foo i o ~ SuspendedIFGateValue i o)
+data STSSuspIF
+type SuspInputAttemptSTSIntrp m loc i o = AutIntrpr m loc i o STSSuspIF
+instance Intrpr STSSuspIF where
+  type Q STSSuspIF loc = IntrpState loc
+  type T STSSuspIF  i o = IOSymInteract i o
+  type Act STSSuspIF i o = SuspendedIFGateValue i o
+  type Tdest STSSuspIF = STStdest
 
-interpretSTSQuiescentInputAttemptConcrete  :: (Ord loc, BoundedMonad m, SuspInputAttemptSTSFoo foo loc i o) => IOSTS m loc i o -> Valuation -> AutIntrpr m loc i o foo
-interpretSTSQuiescentInputAttemptConcrete sts initialValuation = interpret sts (`IntrpState` initialValuation)
+instance RunTester STSSuspIF where
+  runTester intrpr
+    | not (sanityCheckSTS intrpr) = error "check failed"
+    | otherwise = runSTSTester intrpr
+
+
+interpretSTSQuiescentInputAttempt :: (Ord loc, BoundedMonad m) => IOSTS m loc i o -> Valuation -> SuspInputAttemptSTSIntrp m loc i o
+interpretSTSQuiescentInputAttempt sts initialValuation = interpret sts (`IntrpState` initialValuation)
 
 ------------------------------
 -- sequential composition --
@@ -825,8 +845,8 @@ pruneSwitchesAt locVars symStates locs trans = Map.fromList [ (l1, pruneAt l1) |
 
     Returns both the pruned sequentially composed automaton, and a list of pruned switchs (if any).
 -}
-sequentiallyAtPruned :: forall loc1 loc2 foo i o. (Ord loc1, Ord loc2, Show loc1, Ord i, Ord o, STSFoo foo loc1 i o, STSFoo foo (Either loc1 loc2) i o)
-    => AutIntrpr FreeLattice loc1 i o foo -- (IntrpState loc1) (IOSymInteract i o) STStdest act
+sequentiallyAtPruned :: forall loc1 loc2 foo i o i' o'. (Ord loc1, Ord loc2, Show loc1, Ord i, Ord o, STSFoo foo loc1 i o i' o', STSFoo foo (Either loc1 loc2) i o i' o')
+    => AutIntrpr FreeLattice loc1 i o foo
     -> [loc1]
     -> AutSyntax FreeLattice loc2 (IOSymInteract i o) STStdest
     -> (AutIntrpr FreeLattice (Either loc1 loc2) i o foo, [Pruned loc1 loc2 (IOSymInteract i o)])
@@ -907,8 +927,8 @@ sequentiallyAtPruned (AutInterpretation stateconf1 sts1) mergeLocs sts2 = locs1 
 
 infixl 1 `sequentiallyPruned`
 -- | Sequentially compose two automata at all sink locations of the first (with pruning). Throws an error if the first automaton does not have any sink locations.
-sequentiallyPruned :: (Ord loc1, Ord loc2, Show loc1, Ord i, Ord o, STSFoo foo loc1 i o, STSFoo foo (Either loc1 loc2) i o)
-  => AutIntrpr FreeLattice loc1 i o foo -- (IntrpState loc1) (IOSymInteract i o) STStdest act
+sequentiallyPruned :: (Ord loc1, Ord loc2, Show loc1, Ord i, Ord o, STSFoo foo loc1 i o i' o', STSFoo foo (Either loc1 loc2) i o i' o')
+  => AutIntrpr FreeLattice loc1 i o foo
   -> AutSyntax FreeLattice loc2 (IOSymInteract i o) STStdest
   -> (AutIntrpr FreeLattice (Either loc1 loc2) i o foo, [Pruned loc1 loc2 (IOSymInteract i o)])
 sts1 `sequentiallyPruned` sts2 = case Set.toList $ Set.filter (isSinkLocation syn1) (allLocations syn1) of

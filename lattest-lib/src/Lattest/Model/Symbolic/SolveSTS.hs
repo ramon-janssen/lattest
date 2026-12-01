@@ -31,7 +31,8 @@ OnlyOrInconclusive(..),
 toTrace,
 SymIntrpState(..),
 indexExpr,
-indexVar
+indexVar,
+STSFoo
 )
 where
 
@@ -64,7 +65,9 @@ import qualified Data.Dependent.Map as DMap
 import Data.Bifunctor (second, Bifunctor (..))
 import Control.Monad.State (StateT (..), MonadTrans (..))
 
-type STSFoo foo loc i o = (Tdest foo ~ STStdest, T foo i o ~ IOSymInteract i o, Q foo loc ~ IntrpState loc)
+-- | Any of the STS versions
+type STSFoo foo loc i o i' o' = (Tdest foo ~ STStdest, T foo i o ~ IOSymInteract i o, Q foo loc ~ IntrpState loc, Act foo i o ~ IOGateValue i' o')
+
 
 {-|
     For the given STS and a subset function, using SMT solving, find a interaction of the STS in that subset for which the guard is true from the
@@ -72,8 +75,8 @@ type STSFoo foo loc i o = (Tdest foo ~ STStdest, T foo i o ~ IOSymInteract i o, 
     generator and returns the new random generator state. The returned gate values for that interaction are picked randomly among the first solution
     and up to the given number of additional solutions.
 -}
-solveRandomInteraction :: (BM.BoundedMonad m, Foldable m, BooleanConfiguration m, Ord i, Ord o, Ord loc, RandomGen r, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc), Q foo loc ~ IntrpState loc, Tdest foo ~ STStdest, T foo i o ~ IOSymInteract i o)
-                       => Int -> AutIntrpr m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (GateValue g'')
+solveRandomInteraction :: (BM.BoundedMonad m, Foldable m, BooleanConfiguration m, Ord i, Ord o, Ord loc, RandomGen r, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc), STSFoo foo loc i o i' o')
+                       => Int -> AutIntrpr m loc i o foo
                        -> (IOSymInteract i o -> Maybe (SymInteract g')) -> r -> IO (Maybe (GateValue g'), r)
 solveRandomInteraction extraSolutions intrpr subsetFunction = solveRandomInteractionWith extraSolutions intrpr (fmap (,sTrue) . subsetFunction)
 
@@ -82,8 +85,8 @@ solveRandomInteraction extraSolutions intrpr subsetFunction = solveRandomInterac
     their current values and the gate parameters. The solved gate values satisfy that guard as well. This can be used to steer the solver towards
     a specific switch, instead of towards any switch of the interaction.
 -}
-solveRandomInteractionWith :: (BM.BoundedMonad m, Foldable m, BooleanConfiguration m, Ord i, Ord o, Ord loc, RandomGen r, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc), Tdest foo ~ STStdest, Q foo loc ~ IntrpState loc, T foo i o ~ IOSymInteract i o)
-                           => Int -> AutIntrpr m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (GateValue g'')
+solveRandomInteractionWith :: (BM.BoundedMonad m, Foldable m, BooleanConfiguration m, Ord i, Ord o, Ord loc, RandomGen r, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc), STSFoo foo loc i o i' o')
+                           => Int -> AutIntrpr m loc i o foo
                            -> (IOSymInteract i o -> Maybe (SymInteract g', SymGuard)) -> r -> IO (Maybe (GateValue g'), r)
 solveRandomInteractionWith extraSolutions intrpr subsetFunction r = do
     let interactionsWithGuards = selectInteractionsAndGuards intrpr subsetFunction
@@ -91,8 +94,8 @@ solveRandomInteractionWith extraSolutions intrpr subsetFunction r = do
     runStateT (solveAnySequential extraSolutions interactionsWithGuards') r'
     where
     -- select the subset of gates according to the subsetFunction, together with the guards from the current state configuration according to the STS interpretation
-    selectInteractionsAndGuards :: (BM.BoundedMonad m, BooleanConfiguration m, Foldable m, Ord i, Show i, Show o, Show (SymIntrpState loc), Ord o, Ord loc, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), Q foo loc ~ IntrpState loc, Tdest foo ~ STStdest, T foo i o ~ IOSymInteract i o)
-      => AutIntrpr m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (GateValue g'')
+    selectInteractionsAndGuards :: (BM.BoundedMonad m, BooleanConfiguration m, Foldable m, Ord i, Show i, Show o, Show (SymIntrpState loc), Ord o, Ord loc, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), STSFoo foo loc i o i' o')
+      => AutIntrpr m loc i o foo
       -> (IOSymInteract i o
       -> Maybe (SymInteract g', SymGuard))
       -> [(SymInteract g', SymGuard)]
@@ -107,20 +110,20 @@ solveRandomInteractionWith extraSolutions intrpr subsetFunction r = do
 
 
 interactsToSpecifiedCondition
-  :: (BM.BoundedMonad m, BooleanConfiguration m, Ord i, Ord o, Ord loc, forall a. Ord a => Ord (m a), Foldable m, forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc), STSFoo foo loc i o)
-  => AutIntrpr m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (GateValue g')
+  :: (BM.BoundedMonad m, BooleanConfiguration m, Ord i, Ord o, Ord loc, forall a. Ord a => Ord (m a), Foldable m, forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc), STSFoo foo loc i o i' o')
+  => AutIntrpr m loc i o foo
   -> [IOSymInteract i o]
   -> SymGuard
 interactsToSpecifiedCondition = interactsToGuard asDualExpr
 
-interactsToAllowedCondition :: (BM.BoundedMonad m, BooleanConfiguration m, Ord i, Ord o, Ord loc, forall a. Ord a => Ord (m a), Foldable m, forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc), STSFoo foo loc i o)
-  => AutIntrpr m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (GateValue g')
+interactsToAllowedCondition :: (BM.BoundedMonad m, BooleanConfiguration m, Ord i, Ord o, Ord loc, forall a. Ord a => Ord (m a), Foldable m, forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc), STSFoo foo loc i o i' o')
+  => AutIntrpr m loc i o foo
   -> [IOSymInteract i o]
   -> SymGuard
 interactsToAllowedCondition = interactsToGuard asExpr
 
-interactsToGuard :: (BM.BoundedMonad m, Ord i, Ord o, Ord loc, forall a. Ord a => Ord (m a), Foldable m, forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc), STSFoo foo loc i o)
-    => (m SymGuard -> SymGuard) -> AutIntrpr m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (GateValue g')
+interactsToGuard :: (BM.BoundedMonad m, Ord i, Ord o, Ord loc, forall a. Ord a => Ord (m a), Foldable m, forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc), STSFoo foo loc i o i' o')
+    => (m SymGuard -> SymGuard) -> AutIntrpr m loc i o foo
     -> [IOSymInteract i o]
     -> SymGuard
 interactsToGuard f intrpr interacts = f (treeToGuard intrpr f interacts BM.<#> seTree intrpr)
@@ -129,8 +132,8 @@ interactsToGuard f intrpr interacts = f (treeToGuard intrpr f interacts BM.<#> s
     map a symbolic execution tree to the path condition for a given sequence of interactions, where 
     the monadic branching at each step is collapsed with @f@.
 -}
-treeToGuard :: (BM.BoundedMonad m, Ord i, Ord o, Ord loc, forall a. Ord a => Ord (m a), Foldable m, forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc), STSFoo foo loc i o)
-    => AutIntrpr m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (GateValue g)
+treeToGuard :: (BM.BoundedMonad m, Ord i, Ord o, Ord loc, forall a. Ord a => Ord (m a), Foldable m, forall a. Show a => Show (m a), Show i, Show o, Show (SymIntrpState loc), STSFoo foo loc i o i' o')
+    => AutIntrpr m loc i o foo
     -> (m SymGuard
     -> SymGuard)
     -> [IOSymInteract i o]
@@ -165,14 +168,14 @@ deriving instance (Ord i, Ord o, Ord loc, forall a. Ord a => Ord (m a)) => Ord (
 deriving instance (Show i, Show o, Show (SymIntrpState loc), forall a. Show a => Show (m a)) => Show (SETree m i o loc)
 
 seTree :: (BM.BoundedMonad m, Ord i, Ord loc, forall a. Ord a => Ord (m a), Ord o, Foldable m, Q foo loc ~ IntrpState loc, T foo i o ~ IOSymInteract i o, Tdest foo ~ STStdest)
-       => AutIntrpr m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (GateValue g)
+       => AutIntrpr m loc i o foo
        -> m (SETree m i o loc)
 seTree intrpr =
   let smlocs = intrpStateToSym BM.<#> stateConf intrpr
   in (seTree' intrpr . (0,)) BM.<#> smlocs
 seTree' :: forall m i o loc foo
          . (BM.BoundedMonad m, Ord loc, forall a. Ord a => Ord (m a), Foldable m, T foo i o ~ IOSymInteract i o, Tdest foo ~ STStdest, Q foo loc ~ IntrpState loc)
-        => AutIntrpr m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (GateValue g)
+        => AutIntrpr m loc i o foo
         -> (Int, SymIntrpState loc)
         -> SETree m i o loc
 seTree' intrpr (n, SymIntrpState ploc pvar) = SETree $ Map.mapWithKey (BM.ordMap . seStep') (t ploc)
@@ -208,7 +211,7 @@ indexExpr n = mapExpressionVars (indexVar n)
 
 indexVar :: Int -> Variable a -> Variable a
 indexVar 0 v = v
-indexVar n v  -- don't add a suffix for 0 primes, this avoids dealign with primes in a 1-step lookahead
+indexVar n v  -- don't add a suffix for 0 primes, this avoids dealing with primes in a 1-step lookahead
     | n < 0 = error $ "left symbolic variable with index " ++ show n
     | otherwise = v {varName = varName v ++ "_" ++ show n} -- Hack. Ideally we have a nice representation which avoids collisions, and maybe a statically typed distinction between primed and unprimed variables
 
@@ -256,11 +259,11 @@ giveOutputOffline (OfflineTests m _) (GateValue o os) = case m Map.!? o of
       Only -> Right Fail
       Inconclusiv -> Right $ Inconclusive OutputNotInOfflineTest
 
-offlineTests :: forall g m loc i o state r foo i'
-              . (RandomGen g, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), BM.BooleanConfiguration m, Ord i, Ord o, Foldable m, Ord loc, Ord (m (IntrpState loc)), IOAfter m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), Show loc, Show i, Show o, Show (m (STStdest, loc)), Show (m (IntrpState loc)), Show (SymIntrpState loc), STSFoo foo loc i o, Act foo i o ~ IOGateValue i o, i' ~ GateValue i)
+offlineTests :: forall g m loc i o state r foo i' i'' o'
+              . (RandomGen g, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), BM.BooleanConfiguration m, Ord i, Ord o, Foldable m, Ord loc, Ord (m (IntrpState loc)), IOAfter m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), Show loc, Show i, Show o, Show (m (STStdest, loc)), Show (m (IntrpState loc)), Show (SymIntrpState loc), STSFoo foo loc i o i'' o', Act foo i o ~ IOGateValue i o, i' ~ GateValue i)
              => Int -- ^ the number of additional solutions to pick output values randomly from, besides the first one the SMT solver finds
-             -> AutIntrpr      m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o)
-             -> TestController m loc i o foo state i' r  -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o) state (GateValue i) r
+             -> AutIntrpr      m loc i o foo
+             -> TestController m loc i o foo state i' r
              -> (state -> r)
              -> StateT g IO (OfflineTests i o r)
 offlineTests extraSolutions intrpr tc inputforbidden
@@ -303,25 +306,15 @@ offlineTests extraSolutions intrpr tc inputforbidden
              Right r -> pure $ OfflineTests mempty $ Right r
              Left (tc', intrpr')
               | BM.isForbidden (stateConf intrpr') -> error $ show (stateConf intrpr, o, vs, vs', m)
-              -- (
-              --   (
-              --     Left ("sts_005",pending !"Out1" [state_p:[Char]] -> "L3_5"),
-              --     {beans-level:=12,drink:=("",""),max-beans-level:=12,max-water-level:=210,state:="IDLE",water-level:=210}
-              --   ),
-              --   "Out1",
-              --   [Some state_p:[Char]],
-              --   [Some (Constant {constType = [Char], constValue = ""})],
-              --   fromList [state_p:[Char] :=> ""]
-              -- )
               | otherwise -> offlineTests extraSolutions intrpr' tc' inputforbidden)
   pure $ OfflineTests o i
   where
     handleAction :: IOGateValue i o
-                 ->   TestController m loc i o foo state i' r -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o) state (GateValue i) r
-                 ->   AutIntrpr      m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o)
+                 ->   TestController m loc i o foo state i' r
+                 ->   AutIntrpr      m loc i o foo
                  -> IO (Either
-                    ( TestController m loc i o foo state i' r -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o) state (GateValue i) r
-                    , AutIntrpr      m loc i o foo ) --(IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o))
+                    ( TestController m loc i o foo state i' r
+                    , AutIntrpr      m loc i o foo )
                     r)
     handleAction x t i = updateTestController t (testControllerState t) i x (stateConf i) >>= \case
       Right r -> pure $ Right r
@@ -329,11 +322,12 @@ offlineTests extraSolutions intrpr tc inputforbidden
 
 -- | Given an OfflineTests, checks whether it is a trace (no branching), and returns it together with its verdict.
 -- For outputs, it returns both the given output and the starting location.
-toTrace :: (IntrprConstraint foo q t tdest act loc i o, tdest ~ STStdest, forall a. Ord a => Ord (m a), BM.BooleanConfiguration m, Ord i, Ord o, Foldable m, Ord loc, Ord (m (IntrpState loc)), IOAfter m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), act ~ IOGateValue i o, STSFoo foo loc i o)
-        => AutIntrpr      m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o)
+toTrace :: (IntrprConstraint foo q t tdest act loc i o, tdest ~ STStdest, forall a. Ord a => Ord (m a), BM.BooleanConfiguration m, Ord i, Ord o, Foldable m, Ord loc, Ord (m (IntrpState loc)), IOAfter m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), act ~ IOGateValue i o, STSFoo foo loc i o i o)
+        => AutIntrpr      m loc i o foo
         -> OfflineTests i o r
         -> Maybe ([IOAct (GateValue i) (o, OnlyOrInconclusive, [Some Constant], m (IntrpState loc))], r)
 toTrace _ (OfflineTests (Map.toList -> []) (Right r)) = Just ([], r)
 toTrace intrpr (OfflineTests (Map.toList -> []) (Left (gv, ot))) = first (In gv :) <$> toTrace (after intrpr (In <$> gv)) ot
 toTrace intrpr (OfflineTests (Map.toList -> [(o,(cs, ooi, ot))]) (Right _)) = first (Out (o, ooi, cs, stateConf intrpr) :) <$> toTrace (after intrpr (GateValue (Out o) cs)) ot
 toTrace _ _ = Nothing -- either multiple outputs, or input and output
+
