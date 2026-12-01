@@ -42,8 +42,8 @@ atLoc loc = atom (IntrpState loc emptyValuation)
     Takes a tuple of description, STS model, gate-parameter value pair and expected state and computes
     STS `after` interaction, asserting that the resulting state configuration matches the expected one.
 -}
-assertAfter :: (After m loc i o foo, Ord (m (Q foo loc)), Ord (Q foo loc), Show (m (Q foo loc))) =>
-    String -> AutIntrpr m loc i o foo -> Act foo i o -> m (Q foo loc) -> IO (AutIntrpr m loc i o foo)
+assertAfter :: (After m loc i o foo, Ord (m q), Ord q, Show (m q)) =>
+    String -> AutIntrpr m loc q t tdest act -> act -> m q -> IO (AutIntrpr m loc q t tdest act)
 assertAfter msg intrp act expected = do
     let intrp' = after intrp act
     assertEqual msg expected (stateConf intrp')

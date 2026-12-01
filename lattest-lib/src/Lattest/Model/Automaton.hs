@@ -100,6 +100,7 @@ import qualified Data.Dependent.Map as DMap
 import Unsafe.Coerce (unsafeCoerce)
 import Control.Monad.Extra (anyM)
 import Lattest.Model.Symbolic.Internal.ExprDefs (fromConst)
+import Data.Kind (Type)
 
 ------------
 -- syntax --
@@ -155,6 +156,8 @@ class Intrpr intrprtype where
        and this is also where quiescence and input-failure are represented.
   -}
   type family Act intrprtype i o
+  -- | The (non-)determinism of the automaton. Lattest provides `Det` and `FreeLattice`, but other types are possible.
+  type family M intrprtype :: Type -> Type
 type IntrprConstraint intrprtype q t tdest act loc i o = (q ~ Q intrprtype loc, t ~ T intrprtype i o, tdest ~ Tdest intrprtype, act ~ Act intrprtype i o)
 
 ---------------
@@ -170,9 +173,9 @@ type IntrprConstraint intrprtype q t tdest act loc i o = (q ~ Q intrprtype loc, 
     complex automaton model may have states consisting of syntactical locations combined with valuations for data
     variables, clocks for timing, etc.
 -}
-data AutIntrpr m loc i o foo = AutInterpretation {
-    stateConf :: m (Q foo loc),
-    syntacticAutomaton :: AutSyntax m loc (T foo i o) (Tdest foo)
+data AutIntrpr it loc i o = AutInterpretation {
+    stateConf :: M it (Q it loc),
+    syntacticAutomaton :: AutSyntax (M it) loc (T it i o) (Tdest it)
     }
 
 {- |
@@ -181,11 +184,11 @@ data AutIntrpr m loc i o foo = AutInterpretation {
     automaton is requested. This can be avoided by calling more specific, pre-typed variants of 'interpret' in
     "Lattest.Adapter.StandardAdapters".
 -}
-interpret :: (StepSemantics m loc (Q foo loc) (T foo i o) (Tdest foo) (Act foo i o), Ord (Q foo loc)) => AutSyntax m loc (T foo i o) (Tdest foo) -> (loc -> Q foo loc) -> AutIntrpr m loc i o foo
+interpret :: (StepSemantics (M it) loc (Q it loc) (T it i o) (Tdest it) (Act it i o), Ord (Q it loc)) => AutSyntax (M it) loc (T it i o) (Tdest it) -> (loc -> Q it loc) -> AutIntrpr it loc i o
 interpret aut initState = AutInterpretation { stateConf = initState BM.<#> initConf aut, syntacticAutomaton = aut }
 
 -- | The given model, in the given configuration.
-inConfiguration :: AutIntrpr m loc i o foo -> m (Q foo loc) -> AutIntrpr m loc i o foo
+inConfiguration :: AutIntrpr it loc i o -> M it (Q it loc) -> AutIntrpr it loc i o
 inConfiguration aut conf = aut {stateConf = conf}
 
 -- | The Completable typeclass defines which types can be used as labels on transitions.
@@ -254,31 +257,29 @@ class (StateSemantics loc q, BoundedMonad m) => StepSemantics m loc q t tdest ac
     -}
     move :: q -> act -> Maybe (t, tdest) -> loc -> m q
 
-type After m loc foo i o = (StepSemantics m loc (Q foo loc) (T foo i o) (Tdest foo) (Act foo i o), TransitionSemantics loc (Q foo loc) (T foo i o) (Tdest foo) (Act foo i o), Ord (T foo i o))
+type After it loc i o = (StepSemantics (M it) loc (Q it loc) (T it i o) (Tdest it) (Act it i o), TransitionSemantics loc (Q it loc) (T it i o) (Tdest it) (Act it i o), Ord (T it i o))
 
 {- |
     Take a step for the given action, according to the step semantics to move from one state configuration to another. May throw an AutomatonException.
 -}
-after :: forall m loc foo i o. (After m loc foo i o, Ord (m (Q foo loc)), Ord (Q foo loc))
-      => AutIntrpr m loc i o foo -> Act foo i o -> AutIntrpr m loc i o foo
+after :: forall it loc i o. (After it loc i o, Ord ((M it) (Q it loc)), Ord (Q it loc))
+      => AutIntrpr it loc i o -> Act it i o -> AutIntrpr it loc i o
 after aut act = runIdentity $ afterInternal takeTransitionId fmapId aut act
     where
-    takeTransitionId :: Q foo loc -> Set (T foo i o) -> Act foo i o -> (T foo i o -> m (Tdest foo, loc)) -> Identity (Move m (T foo i o) (Tdest foo) loc)
+    takeTransitionId :: Q it loc -> Set (T it i o) -> Act it i o -> (T it i o -> M it (Tdest it, loc)) -> Identity (Move (M it) (T it i o) (Tdest it) loc)
     takeTransitionId q alph act' trans' = Identity $ takeTransition q alph act' trans'
     fmapId :: (BM.OrdFunctor f, Ord y) => (x -> Identity y) -> f x -> Identity (f y)
     fmapId f = Identity . BM.ordMap (runIdentity . f)
 
 -- note: this class needs 'tdest' as an argument to prevent the two instances below from counting as duplicates
-class (tdest ~ Tdest foo) => IOAfter m loc foo i o tdest where
-    ioAfter :: AutIntrpr m loc i o foo -> Act foo i o -> IO (AutIntrpr m loc i o foo)
+class (tdest ~ Tdest it) => IOAfter it loc i o tdest where
+    ioAfter :: AutIntrpr it loc i o -> Act it i o -> IO (AutIntrpr it loc i o)
 
--- tdest ~ () <=> LTS
-instance (After m loc foo i o, Ord (m (Q foo loc)), Ord (Q foo loc), Tdest foo ~ ()) => IOAfter m loc foo i o () where
+instance (After it loc i o, Ord (M it (Q it loc)), Ord (Q it loc), Tdest it ~ ()) => IOAfter it loc i o () where
     ioAfter aut act = return $ after aut act
 
--- tdest ~ STStdest <=> STS
-instance (StepSemantics m loc (Q foo loc) (T foo i o) (Tdest foo) (Act foo i o), IOTransitionSemantics loc (Q foo loc) (T foo i o) (Tdest foo) (Act foo i o), BooleanConfiguration m, Ord (Q foo loc), Ord (T foo i o), Ord (m (Q foo loc)), BM.OrdTraversable m, Tdest foo ~ STStdest)
-      => IOAfter m loc foo i o STStdest where
+instance (StepSemantics (M it) loc (Q it loc) (T it i o) (Tdest it) (Act it i o), IOTransitionSemantics loc (Q it loc) (T it i o) (Tdest it) (Act it i o), BooleanConfiguration (M it), Ord (Q it loc), Ord (T it i o), Ord ((M it) (Q it loc)), BM.OrdTraversable (M it), Tdest it ~ STStdest)
+      => IOAfter it loc i o STStdest where
     ioAfter = afterInternal ioTakeTransition BM.ordTraverse
 
 --takeTransition :: (BoundedMonad m) => q -> Set t -> act -> (t -> m (tdest, loc)) -> Move m t tdest loc
@@ -286,17 +287,17 @@ instance (StepSemantics m loc (Q foo loc) (T foo i o) (Tdest foo) (Act foo i o),
 
 -- distributeMonadOverFoldable :: (Functor m, Foldable m, Monad execM, Ord x) => (x -> execM y) -> m x -> execM (m y)
 -- fmapInternal?? :: (Functor m, Monad execM) => (x -> execM y) -> m x -> execM (m y)
-afterInternal :: (StepSemantics m loc (Q foo loc) (T foo i o) (Tdest foo) (Act foo i o), Monad execM, Ord (T foo i o), Ord (Q foo loc), Ord (m (Q foo loc))) =>
-    (Q foo loc -> Set (T foo i o) -> Act foo i o -> (T foo i o -> m (Tdest foo, loc)) -> execM (Move m (T foo i o) (Tdest foo) loc)) ->
-    ((Q foo loc -> execM (m (Q foo loc))) -> m (Q foo loc) -> execM (m (m (Q foo loc)))) ->
-    AutIntrpr m loc i o foo -> Act foo i o -> execM (AutIntrpr m loc i o foo)
+afterInternal :: (StepSemantics (M it) loc (Q it loc) (T it i o) (Tdest it) (Act it i o), Monad execM, Ord (T it i o), Ord (Q it loc), Ord ((M it) (Q it loc))) =>
+    (Q it loc -> Set (T it i o) -> Act it i o -> (T it i o -> (M it) (Tdest it, loc)) -> execM (Move (M it) (T it i o) (Tdest it) loc)) ->
+    ((Q it loc -> execM ((M it) (Q it loc))) -> (M it) (Q it loc) -> execM ((M it) ((M it) (Q it loc)))) ->
+    AutIntrpr it loc i o -> Act it i o -> execM (AutIntrpr it loc i o)
 afterInternal internalTakeTransition fmapmq intrpr act' = do
     let aut = syntacticAutomaton intrpr
         toNewStateConfig = afterInternal' internalTakeTransition (alphabet aut) (transRel aut) act'
     stateConf' <- toNewStateConfig `fmapmq` stateConf intrpr
     return $ intrpr { stateConf = BM.ordJoin stateConf' }
 {-
-after :: (StepSemantics m loc q t tdest act, Ord q, Ord (m q)) => AutIntrpr m loc i o foo -> act -> AutIntrpr m loc i o foo
+after :: (StepSemantics m loc q t tdest act, Ord q, Ord (m q)) => AutIntrpr it loc i o -> act -> AutIntrpr it loc i o
 after intrpr act' = 
     let aut = syntacticAutomaton intrpr
         stateConf' = BM.ordBind (stateConf intrpr) (after' (alphabet aut) (transRel $ aut) act')
@@ -343,8 +344,8 @@ after' alph transMap act q = BM.ordJoin $ case takeTransition (asLoc q) alph act
 -}
 
 -- | Take a sequence of transitions for the given actions.
-afters :: (StepSemantics m loc (Q foo loc) (T foo i o) (Tdest foo) (Act foo i o), TransitionSemantics loc (Q foo loc) (T foo i o) (Tdest foo) (Act foo i o), Ord (Q foo loc), Ord (m (Q foo loc)), Show (T foo i o), Show (m (Tdest foo, loc)))
-       => AutIntrpr m loc i o foo -> [Act foo i o] -> AutIntrpr m loc i o foo
+afters :: (StepSemantics (M it) loc (Q it loc) (T it i o) (Tdest it) (Act it i o), TransitionSemantics loc (Q it loc) (T it i o) (Tdest it) (Act it i o), Ord (Q it loc), Ord ((M it) (Q it loc)), Show (T it i o), Show ((M it) (Tdest it, loc)))
+       => AutIntrpr it loc i o -> [Act it i o] -> AutIntrpr it loc i o
 afters aut [] = aut
 afters aut (act:acts) = aut `after` act `afters` acts
 
@@ -382,8 +383,8 @@ actionMenu :: (Foldable m, Ord t, Ord act, FiniteMenu t act, BoundedMonad m) => 
 actionMenu aut = (locationActions aut ++) $ concat $ BM.ordMap asActions $ Set.toList $ transMenu aut
 
 -- | Menu of specified actions that are semantically present in the automaton.
-specifiedMenu :: (StepSemantics m loc q t tdest act, TransitionSemantics loc q t tdest act, Foldable m, Ord act, Ord q, Ord (m q), FiniteMenu t act, IntrprConstraint foo q t tdest act loc i o)
-    => AutIntrpr m loc i o foo -> [act]
+specifiedMenu :: (StepSemantics (M it) loc (Q it loc) (T it i o) (Tdest it) (Act it i o), TransitionSemantics loc (Q it loc) (T it i o) (Tdest it) (Act it i o), Foldable (M it), Ord (Act it i o), Ord (Q it loc), Ord ((M it) (Q it loc)), FiniteMenu (T it i o) (Act it i o))
+    => AutIntrpr it loc i o -> [Act it i o]
 specifiedMenu aut = [act | act <- actionMenu $ syntacticAutomaton aut, isSpecified $ stateConf $ aut `after` act]
 
 -----------------------------------------------------------------------------------------------
@@ -670,21 +671,21 @@ prettyPrintFrom aut fromLocs = "initial location configuration: " ++ printInitia
     printTransitionsFrom q = List.intercalate "\n" (printTransition q <$> Map.toList (transRel aut q))
     printTransition q (t, mt) = show q ++ "  ――" ++ show t ++ "⟶  " ++ show mt
 
-prettyPrintIntrp :: (Show (m (tdest, loc)), Show (m loc), Show loc, Show (m q), Show t, Ord loc, Foldable m, IntrprConstraint foo q t tdest act loc i o) => AutIntrpr m loc i o foo -> String
+prettyPrintIntrp :: (Show ((M it) (Tdest it, loc)), Show ((M it) loc), Show loc, Show ((M it) (Q it loc)), Show (T it i o), Ord loc, Foldable (M it)) => AutIntrpr it loc i o -> String
 prettyPrintIntrp intrp = "current state configuration: " ++ printStateConf ++ "\n" ++ printAut
     where
     printStateConf = show $ stateConf intrp
     printAut = prettyPrint $ syntacticAutomaton intrp
 
 
-sanityCheckLTS :: (Show loc, Show i, Show o, Show (m (tdest, loc)), BM.BoundedConfiguration m, Ord loc, Foldable m, T foo i o ~ IOAct i o, tdest ~ Tdest foo)
-            => AutIntrpr m loc i o foo -> Bool
+sanityCheckLTS :: (Show loc, Show i, Show o, Show (M it (tdest, loc)), BM.BoundedConfiguration (M it), Ord loc, Foldable (M it), T it i o ~ IOAct i o, tdest ~ Tdest it)
+            => AutIntrpr it loc i o -> Bool
 sanityCheckLTS = sanityCheckInternal isInput
-sanityCheckSTS :: (Show loc, Show i, Show o, Show (m (tdest, loc)), BM.BoundedConfiguration m, Ord loc, Foldable m, T foo i o ~ IOSymInteract i o, tdest ~ Tdest foo)
-            => AutIntrpr m loc i o foo -> Bool
+sanityCheckSTS :: (Show loc, Show i, Show o, Show (M it (tdest, loc)), BM.BoundedConfiguration (M it), Ord loc, Foldable (M it), T it i o ~ IOSymInteract i o, tdest ~ Tdest it)
+            => AutIntrpr it loc i o -> Bool
 sanityCheckSTS = sanityCheckInternal isInputInteract
-sanityCheckInternal :: (Show loc, Show t, Show (m (tdest, loc)), BM.BoundedConfiguration m, Ord loc, Foldable m, tdest ~ Tdest foo, t ~ T foo i o)
-            => (t -> Bool) -> AutIntrpr m loc i o foo -> Bool
+sanityCheckInternal :: (Show loc, Show t, Show ((M it) (tdest, loc)), BM.BoundedConfiguration (M it), Ord loc, Foldable (M it), tdest ~ Tdest it, t ~ T it i o)
+            => (t -> Bool) -> AutIntrpr it loc i o -> Bool
 sanityCheckInternal isIn intrpr = noInputToForbidden && noOutputToUnderspecified
   where
     noInputToForbidden =

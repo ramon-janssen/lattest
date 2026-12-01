@@ -39,7 +39,7 @@ import Lattest.Exec.Testing(TestController(..), runTester,Verdict)
 import Lattest.Model.Alphabet(IOAct(..), IOSuspAct, Suspended(..), asSuspended, SymInteract (..), IOSymInteract, IOGateValue, GateValue(..), SymGuard)
 import Lattest.Model.Automaton(AutIntrpr(..),AutSyntax (..), After, TransitionMapping (..), STStdest(..), IntrpState(..), buildGateValuation, evalBool, implicitDestination, Intrpr (..))
 import Lattest.Model.BoundedMonad(Det(..), asConjunction, FreeLattice, ordBind, ordReturn)
-import Lattest.Model.StandardAutomata(ConcreteSuspAutIntrpr, accessSequences, interpretQuiescentConcrete, IOSTSIntrp, allLocations, symStep, ConcreteSuspAut, STSAut, STSFoo)
+import Lattest.Model.StandardAutomata(ConcreteSuspDetIntrpr, accessSequences, interpretQuiescentConcrete, allLocations, symStep, ConcreteSuspDet, STSFoo, STSFree, IOSTSIntrpFree)
 import Lattest.Model.Symbolic.SolveSymPrim(substituteInGuard, isGuardSatisfiable, solveGuardAmong, valuationToGateValue)
 
 import Control.Monad (forM, (>=>), filterM)
@@ -70,7 +70,7 @@ import Data.Containers.ListUtils (nubOrdOn)
 {- | A TestController that selects inputs that lead to the given targetState. If unexpected outputs are selected by the SUT the TestSelector still tries to provide the inputs of the access sequence, but this may result in reaching another state.
  Result Bool is True when access sequence has been followed and false when the SUT deviated
 -}
-accessSeqSelector :: (Ord q, Eq i, Eq o) => ConcreteSuspAutIntrpr Det q i o -> q -> TestController Det q i o ConcreteSuspAut [IOAct i o] (Maybe i) Bool
+accessSeqSelector :: (Ord q, Eq i, Eq o) => ConcreteSuspDetIntrpr q i o -> q -> TestController ConcreteSuspDet q i o [IOAct i o] (Maybe i) Bool
 accessSeqSelector aut targetState =
     let initState = case stateConf aut of
             Det q -> q
@@ -92,7 +92,7 @@ accessSeqSelector aut targetState =
 
 {- | A TestController that selects inputs according to the adaptive distinguishing sequence of the given automaton
 -}
-adgTestSelector :: (Ord q, Ord l) => ConcreteSuspAutIntrpr Det q l l -> l ->  TestController Det q l l ConcreteSuspAut (Evidence l) (Maybe l) (Set.Set q)
+adgTestSelector :: (Ord q, Ord l) => ConcreteSuspDetIntrpr q l l -> l ->  TestController ConcreteSuspDet q l l (Evidence l) (Maybe l) (Set.Set q)
 adgTestSelector aut delta =
     let adgaut = case adgAutFromAutomaton aut delta of
                     Just a -> a
@@ -132,13 +132,13 @@ adgTestSelector aut delta =
 -}
 nCompleteSingleState
   :: forall q l i20. (Ord q, Ord l)
-  => ConcreteSuspAutIntrpr Det q l l
+  => ConcreteSuspDetIntrpr q l l
   -> Int
   -> Int
   -> l
   -> q
-  ->     TestController Det q l l ConcreteSuspAut (((), [IOSuspAct l l]), Maybe (Det q))                                                         i20       ([IOSuspAct l l], Maybe (Det q))
-  -> IO (TestController Det q l l ConcreteSuspAut (Either (Either [IOAct l l] StdGen, Int) (Evidence l), (((), [IOSuspAct l l]), Maybe (Det q))) (Maybe l) ([IOSuspAct l l], Maybe (Det q)))
+  ->     TestController ConcreteSuspDet q l l (((), [IOSuspAct l l]), Maybe (Det q))                                                         i20       ([IOSuspAct l l], Maybe (Det q))
+  -> IO (TestController ConcreteSuspDet q l l (Either (Either [IOAct l l] StdGen, Int) (Evidence l), (((), [IOSuspAct l l]), Maybe (Det q))) (Maybe l) ([IOSuspAct l l], Maybe (Det q)))
 nCompleteSingleState model seed nrSteps delta targetState observer' = do
     return $ accessSeqSelector model targetState
           `andThen` randomTestSelectorFromSeed seed
@@ -174,41 +174,41 @@ runNCompleteTestSuite adapter spec nrSteps delta targetStatesAndSeeds =
 -- If a 'to cover' set is not provided, it gets initialized to the set of every transition
 -- Using 'observeControllerState', the set of uncovered transitions can be passed on to the next test.
 randomCoveringTestSelector
-  :: forall m loc i o foo.
-     (After m loc i o foo, Show i, Show o, Show loc, Ord i, Ord o, Ord (Q foo loc), Ord loc
-     , foo ~ STSAut, m ~ FreeLattice)
-  => AutIntrpr m loc i o foo
+  :: forall it loc i o.
+     (After it loc i o, Show i, Show o, Show loc, Ord i, Ord o, Ord (Q it loc), Ord loc
+     , it ~ STSFree)
+  => AutIntrpr it loc i o
   -> Maybe (Set.Set (Switch loc i o))
   -> Int -- ^ the number of additional solutions to pick input values randomly from, besides the first one the SMT solver finds
-  -> IO (TestSelector m loc i o foo (StdGen, Set.Set (Switch loc i o)) (GateValue i))
+  -> IO (TestSelector it loc i o (StdGen, Set.Set (Switch loc i o)) (GateValue i))
 randomCoveringTestSelector intrpr mtocover extraSolutions = randomCoveringTestSelectorFromGen intrpr mtocover extraSolutions <$> initStdGen
 
 -- | As 'randomCoveringTestSelector', starting with the given random seed.
 randomCoveringTestSelectorFromSeed
-  :: forall m loc i o i' foo.
-     (After m loc i o foo, Show i, Show o, Show loc, Ord i, Ord o, Ord (Q foo loc), Ord loc
-     , foo ~ STSAut, m ~ FreeLattice, i' ~ GateValue i)
-  => AutIntrpr m loc i o foo
+  :: forall loc i o i' it.
+     (After it loc i o, Show i, Show o, Show loc, Ord i, Ord o, Ord (Q it loc), Ord loc
+     , it ~ STSFree, i' ~ GateValue i)
+  => AutIntrpr it loc i o
   -> Maybe (Set.Set (Switch loc i o))
   -> Int -- ^ the number of additional solutions to pick input values randomly from, besides the first one the SMT solver finds
   -> Int
-  -> TestSelector m loc i o foo (StdGen, Set.Set (Switch loc i o)) i'
+  -> TestSelector it loc i o (StdGen, Set.Set (Switch loc i o)) i'
 randomCoveringTestSelectorFromSeed intrpr mtocover extraSolutions seed = randomCoveringTestSelectorFromGen intrpr mtocover extraSolutions (mkStdGen seed)
 
 randomCoveringTestSelectorFromGen
-  :: forall m loc i o i' foo.
-     (After m loc i o foo, Show i, Show o, Show loc, Ord i, Ord o, Ord (Q foo loc), Ord loc
-     , foo ~ STSAut, m ~ FreeLattice, i' ~ GateValue i)
-  => AutIntrpr m loc i o foo
+  :: forall loc i o i' it.
+     (After it loc i o, Show i, Show o, Show loc, Ord i, Ord o, Ord (Q it loc), Ord loc
+     , it ~ STSFree, i' ~ GateValue i)
+  => AutIntrpr it loc i o
   -> Maybe (Set.Set (Switch loc i o))
   -> Int -- ^ the number of additional solutions to pick input values randomly from, besides the first one the SMT solver finds
   -> StdGen
-  -> TestSelector m loc i o foo (StdGen, Set.Set (Switch loc i o)) i'
+  -> TestSelector it loc i o (StdGen, Set.Set (Switch loc i o)) i'
 randomCoveringTestSelectorFromGen intrpr mtocover extraSolutions g = selector (g, fromMaybe (allSwitches intrpr) mtocover) select update
   where
     select :: (StdGen, Set.Set (Switch loc i o))
-           -> AutIntrpr m loc i o foo
-           -> m (Q foo loc)
+           -> AutIntrpr it loc i o
+           -> M it (Q it loc)
            -> IO (Maybe (i', (StdGen, Set.Set (Switch loc i o))))
     select (g', tocover) intrpr' mq = do
       -- as in randomDataTestSelectorFromGen, except we try to take new transitions
@@ -236,9 +236,9 @@ randomCoveringTestSelectorFromGen intrpr mtocover extraSolutions g = selector (g
 
     -- note: coverage is computed from the `m q` before the transition, which is passed in as the last argument.
     update :: (a, Set.Set (Switch loc i o))
-           -> AutIntrpr m loc i o foo
+           -> AutIntrpr it loc i o
            -> IOGateValue i o
-           -> m (Q foo loc)
+           -> M it (Q it loc)
            -> IO (Maybe (a, Set.Set (Switch loc i o)))
     update (g', tocover) intrpr' act mq =
       let newcover = switchesTaken intrpr' mq act
@@ -248,7 +248,7 @@ randomCoveringTestSelectorFromGen intrpr mtocover extraSolutions g = selector (g
 data Switch loc i o = Switch loc (IOSymInteract i o) STStdest loc deriving (Eq, Ord, Show)
 
 -- | All switches present in the model.
-allSwitches :: (Ord loc, Ord i, Ord o) => IOSTSIntrp FreeLattice loc i o -> Set.Set (Switch loc i o)
+allSwitches :: (Ord loc, Ord i, Ord o) => IOSTSIntrpFree loc i o -> Set.Set (Switch loc i o)
 allSwitches intrpr = let syn = syntacticAutomaton intrpr
   in Set.fromList [ Switch l t td l' | l <- Set.toList (allLocations syn), (t, dests) <- Map.toList (transRel syn l), (td, l') <- toList dests ]
 
@@ -261,7 +261,7 @@ isInputSwitch _ = False
     which switches were taken, so none are reported.
 -}
 switchesTaken :: (Ord loc, Ord i, Ord o)
-  => IOSTSIntrp FreeLattice loc i o -> FreeLattice (IntrpState loc) -> IOGateValue i o -> Set.Set (Switch loc i o)
+  => IOSTSIntrpFree loc i o -> FreeLattice (IntrpState loc) -> IOGateValue i o -> Set.Set (Switch loc i o)
 switchesTaken intrpr mq gv@(GateValue _ vals) = case (asConjunction mq, asTransition (alphabet syn) gv) of
   (Right qs, Just t@(SymInteract _ vars)) -> Set.unions
     [ fromRight mempty $ asConjunction $ dests `ordBind` \(td@(STSLoc (g, _)), l') ->
@@ -313,7 +313,7 @@ prettyPrintInputCoverage enums fields icr = unlines $ concat
     grouped = Map.fromListWith (Map.unionWith (<>))
         [ (gate', Map.singleton guard [(varName v, prettyVal enums fields <$> Set.toList vals)]) | ICK gate' guard v :=> ICV _ vals <- DMap.toList icr ]
 
-observeInputCoverage :: (Show i, Ord loc, Ord i, Ord o, STSFoo foo loc i o i o') => TestObserver FreeLattice loc i o foo (InputCoverageReport i) (InputCoverageReport i)
+observeInputCoverage :: (Show i, Ord loc, Ord i, Ord o, STSFoo it loc i o i o', M it ~ FreeLattice) => TestObserver it loc i o (InputCoverageReport i) (InputCoverageReport i)
 observeInputCoverage = observer mempty update pure
   where
     update icr _ (GateValue (Out _) _) _ = pure icr
@@ -341,21 +341,21 @@ observeInputCoverage = observer mempty update pure
         cartesian as bs = [(a,b) | a <- as, b <- bs]
 
 slowRandomInputCoverer
-  :: forall m loc i o foo.
-     (After m loc i o foo, Show i, Show o, Show loc, Ord i, Ord o, Ord (Q foo loc), Ord loc
-     , foo ~ STSAut, m ~ FreeLattice)
-  => AutIntrpr m loc i o foo
+  :: forall it loc i o.
+     (After it loc i o, Show i, Show o, Show loc, Ord i, Ord o, Ord (Q it loc), Ord loc
+     , it ~ STSFree)
+  => AutIntrpr it loc i o
   -> Maybe (Set.Set (Switch loc i o))
   -> Int -- ^ the maximum number of steps
   -> Int -- ^ the number of additional solutions to pick input values randomly from, besides the first one the SMT solver finds
   -> StdGen
-  -> TestSelector m loc i o foo (StdGen, Set.Set (Switch loc i o), Maybe [Act foo i o], Int) (GateValue i)
+  -> TestSelector it loc i o (StdGen, Set.Set (Switch loc i o), Maybe [Act it i o], Int) (GateValue i)
 slowRandomInputCoverer intrpr mtocover maxSteps extraSolutions g = selector (g, fromMaybe (allSwitches intrpr) mtocover, Nothing, maxSteps) select update
   where
-    select :: (StdGen, Set.Set (Switch loc i o), Maybe [Act foo i o], Int)
-           -> AutIntrpr m loc i o foo
-           -> m (Q foo loc)
-           -> IO (Maybe (GateValue i, (StdGen, Set.Set (Switch loc i o), Maybe [Act foo i o], Int)))
+    select :: (StdGen, Set.Set (Switch loc i o), Maybe [Act it i o], Int)
+           -> AutIntrpr it loc i o
+           -> M it (Q it loc)
+           -> IO (Maybe (GateValue i, (StdGen, Set.Set (Switch loc i o), Maybe [Act it i o], Int)))
     select (g', tocover, Just (act:plan), budget) _ _ = case act of -- There is a plan; we execute it.
       GateValue (Out _) _ -> pure Nothing -- the plan is to wait for an output here, so we don't choose an input
       GateValue (In i) cs -> pure $ Just (GateValue i cs, (g', tocover, Just (act:plan), budget)) -- don't remove the act from the plan here, only in update!
@@ -439,17 +439,17 @@ slowRandomInputCoverer intrpr mtocover maxSteps extraSolutions g = selector (g, 
           , let SymInteract _ vars = indexParams n t ]
 
         -- pick values for the gates along the path, such that an uncovered switch can be taken at the end of it
-        concretise :: (SymNode loc, [IOSymInteract i o]) -> StateT StdGen IO (Maybe [Act foo i o])
+        concretise :: (SymNode loc, [IOSymInteract i o]) -> StateT StdGen IO (Maybe [Act it i o])
         concretise (node, path) = fmap (\valuation -> map (`valuationToGateValue` valuation) path)
           <$> firstJustM (\(targetVars, cond) -> solveGuardAmong extraSolutions (pathVars ++ targetVars) cond) (targetConds node)
           where pathVars = concat [ vars | SymInteract _ vars <- path ]
 
     -- note: coverage is computed from the `m q` before the transition, which is passed in as the last argument.
-    update :: (a, Set.Set (Switch loc i o), Maybe [Act foo i o], Int)
-           -> AutIntrpr m loc i o foo
+    update :: (a, Set.Set (Switch loc i o), Maybe [Act it i o], Int)
+           -> AutIntrpr it loc i o
            -> IOGateValue i o
-           -> m (Q foo loc)
-           -> IO (Maybe (a, Set.Set (Switch loc i o), Maybe [Act foo i o], Int))
+           -> M it (Q it loc)
+           -> IO (Maybe (a, Set.Set (Switch loc i o), Maybe [Act it i o], Int))
     update (g', tocover, plan, budget) intrpr' act mq =
       let newcover = switchesTaken intrpr' mq act
           newplan = case plan of
