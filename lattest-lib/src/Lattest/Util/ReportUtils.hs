@@ -19,7 +19,7 @@ import qualified Data.Sequence as Seq
 import Control.Monad (void)
 import Data.Some (Some)
 
-import Lattest.Model.Alphabet (GateValue(..), IOSymInteract, IOAct(..), IOGateValue)
+import Lattest.Model.Alphabet (GateValue(..), IOAct(..))
 import Lattest.Model.Automaton (IntrpState, STStdest, AutIntrpr, IOAfter, StepSemantics, Intrpr (..))
 import qualified Lattest.Model.BoundedMonad as BM
 import Lattest.Model.Symbolic.Expr (Constant)
@@ -92,7 +92,7 @@ prettyTrace = map prettyOut
 {-|
     Append the given offline test to the given file as its pretty printed trace and verdict.
 -}
-appendTestTrace :: (STSFoo it loc i o i o, forall a. Ord a => Ord (m a), BM.BooleanConfiguration m, Ord i, Ord o, Foldable m, Ord loc, Ord (m (IntrpState loc)), IOAfter it loc i o (Tdest it), StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), Show i, Show o, Show r, Show (m (IntrpState loc)), m ~ M it)
+appendTestTrace :: (STSFoo it loc i o i o, forall a. Ord a => Ord (m a), BM.BooleanConfiguration m, Ord i, Ord o, Foldable m, Ord loc, Ord (m (IntrpState loc)), IOAfter it loc i o (Tdest it), StepSemantics it loc i o STStdest, Show i, Show o, Show r, Show (m (IntrpState loc)), m ~ M it)
     => FilePath
     -> AutIntrpr it loc i o
     -> OfflineTests i o r

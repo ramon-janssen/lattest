@@ -51,7 +51,7 @@ InconclusiveReason(..)
 where
 
 import Lattest.Model.Alphabet(TestChoice)
-import Lattest.Model.Automaton ( StepSemantics,StepSemantics, AutIntrpr, After, IOAfter, ioAfter, stateConf, AutomatonException, STStdest, Act, Q, Tdest, T, IntrprConstraint, Intrpr (..))
+import Lattest.Model.Automaton ( StepSemantics,StepSemantics, AutIntrpr, After, IOAfter, ioAfter, stateConf, AutomatonException, STStdest, Act, Q, Tdest, Intrpr (..))
 import Lattest.Model.BoundedMonad(isConclusive, isForbidden, BoundedConfiguration, OrdMonad, BooleanConfiguration)
 import Lattest.Adapter.Adapter(Adapter(..), send, tryObserve)
 
@@ -109,11 +109,11 @@ data TestController it loc i o state i' r = TestController {
     observed actions are allowed or not, and to return a verdict in case of forbidden or underspecified observations.
 -}
 makeTester
-  :: forall loc q t tdest act i o it state r i'
-   . (IOAfter it loc i o tdest, StepSemantics (M it) loc q t tdest act, TestChoice i' act, IntrprConstraint it q t tdest act loc i o)
+  :: forall loc tdest i o it state r i'
+   . (IOAfter it loc i o tdest, StepSemantics it loc i o tdest, TestChoice i' (Act it i o))
    => AutIntrpr it loc i o
    -> TestController it loc i o state i' r
-   -> ActionController act i' (Verdict, r) (AutIntrpr it loc i o, TestController it loc i o state i' r)
+   -> ActionController (Act it i o) i' (Verdict, r) (AutIntrpr it loc i o, TestController it loc i o state i' r)
 makeTester initSpec initTestController = ActionController {
     controllerState = (initSpec, initTestController),
     select = makeSelect,
@@ -129,7 +129,7 @@ makeTester initSpec initTestController = ActionController {
                 Right r -> return $ Right (pToVerd $ stateConf spec, r)
                 Left (i, state') -> return $ Left (i, (spec, testController { testControllerState = state' }))
         makeUpdate :: (AutIntrpr it loc i o, TestController it loc i o state i' r)
-                   -> act
+                   -> Act it i o
                    -> IO (Either (AutIntrpr it loc i o, TestController it loc i o state i' r) (Verdict, r))
         makeUpdate (spec, testController) act = do
             spec' <- ioAfter spec act
@@ -220,7 +220,7 @@ runLTSTester spec testSelection = runExperiment (makeTester spec testSelection)
 {- |
     runTester specialized to STS models, and without running the sanity checks.
 -}
-runSTSTester :: (IOAfter it loc i o (Tdest it), StepSemantics (M it) loc (Q it loc) (T it i o) STStdest (Act it i o), TestChoice i' (Act it i o), Tdest it ~ STStdest) =>
+runSTSTester :: (IOAfter it loc i o (Tdest it), StepSemantics it loc i o STStdest, TestChoice i' (Act it i o)) =>
     AutIntrpr it loc i o -> TestController it loc i o state i' r -> Adapter (Act it i o) i' -> IO (Verdict, r)
 runSTSTester spec testSelection = runExperiment (makeTester spec testSelection)
 
