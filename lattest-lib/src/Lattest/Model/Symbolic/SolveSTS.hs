@@ -260,7 +260,7 @@ offlineTests :: forall g m loc i o state r foo i'
               . (RandomGen g, forall a. Ord a => Ord (m a), forall a. Show a => Show (m a), BM.BooleanConfiguration m, Ord i, Ord o, Foldable m, Ord loc, Ord (m (IntrpState loc)), IOAfter m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), Show loc, Show i, Show o, Show (m (STStdest, loc)), Show (m (IntrpState loc)), Show (SymIntrpState loc), STSFoo foo loc i o, Act foo i o ~ IOGateValue i o, i' ~ GateValue i)
              => Int -- ^ the number of additional solutions to pick output values randomly from, besides the first one the SMT solver finds
              -> AutIntrpr      m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o)
-             -> TestController m loc (Q foo loc) (T foo i o) (Tdest foo) (Act foo i o) state i' r  -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o) state (GateValue i) r
+             -> TestController m loc i o foo state i' r  -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o) state (GateValue i) r
              -> (state -> r)
              -> StateT g IO (OfflineTests i o r)
 offlineTests extraSolutions intrpr tc inputforbidden
@@ -317,10 +317,10 @@ offlineTests extraSolutions intrpr tc inputforbidden
   pure $ OfflineTests o i
   where
     handleAction :: IOGateValue i o
-                 ->   TestController m loc (Q foo loc) (T foo i o) (Tdest foo) (Act foo i o) state i' r -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o) state (GateValue i) r
+                 ->   TestController m loc i o foo state i' r -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o) state (GateValue i) r
                  ->   AutIntrpr      m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o)
                  -> IO (Either
-                    ( TestController m loc (Q foo loc) (T foo i o) (Tdest foo) (Act foo i o) state i' r -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o) state (GateValue i) r
+                    ( TestController m loc i o foo state i' r -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o) state (GateValue i) r
                     , AutIntrpr      m loc i o foo ) --(IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o))
                     r)
     handleAction x t i = updateTestController t (testControllerState t) i x (stateConf i) >>= \case

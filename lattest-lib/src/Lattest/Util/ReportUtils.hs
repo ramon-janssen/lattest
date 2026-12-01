@@ -24,6 +24,7 @@ import qualified Lattest.Model.BoundedMonad as BM
 import Lattest.Model.Symbolic.Expr (Constant)
 import Lattest.Model.Symbolic.SolveSTS (OfflineTests, OnlyOrInconclusive, toTrace)
 import Data.Bifunctor (Bifunctor(..))
+import Lattest.Model.StandardAutomata (STSFoo)
 
 
 data TestResult = TestResult
@@ -90,9 +91,9 @@ prettyTrace = map prettyOut
 {-|
     Append the given offline test to the given file as its pretty printed trace and verdict.
 -}
-appendTestTrace :: (forall a. Ord a => Ord (m a), BM.BooleanConfiguration m, Ord i, Ord o, Foldable m, Ord loc, Ord (m (IntrpState loc)), IOAfter m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), Show i, Show o, Show r, Show (m (IntrpState loc)))
+appendTestTrace :: (STSFoo foo loc i o, forall a. Ord a => Ord (m a), BM.BooleanConfiguration m, Ord i, Ord o, Foldable m, Ord loc, Ord (m (IntrpState loc)), IOAfter m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), StepSemantics m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o), Show i, Show o, Show r, Show (m (IntrpState loc)))
     => FilePath
-    -> AutIntrpr m loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o)
+    -> AutIntrpr m loc i o foo -- (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o)
     -> OfflineTests i o r
     -> IO ()
 appendTestTrace file intrpr test = appendFile file $ show (fmap (first prettyTrace) (toTrace intrpr test)) ++ "\n"
