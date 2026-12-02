@@ -1012,10 +1012,10 @@ pruneSwitchesAt locVars symStates locs trans = Map.fromList [ (l1, pruneAt l1) |
     Returns both the pruned sequentially composed automaton, and a list of pruned switchs (if any).
 -}
 sequentiallyAtPruned :: forall loc1 loc2 it i o i' o'. (M it ~ FreeLattice, Ord loc1, Ord loc2, Show loc1, Ord i, Ord o, STSFoo it loc1 i o i' o', STSFoo it (Either loc1 loc2) i o i' o')
-    => AutIntrpr it loc1 i o
-    -> [loc1]
-    -> AutSyntax FreeLattice loc2 (IOSymInteract i o) STStdest
-    -> (AutIntrpr it (Either loc1 loc2) i o, [Pruned loc1 loc2 (IOSymInteract i o)])
+  => AutIntrpr it loc1 i o
+  -> [loc1]
+  -> AutSyntax FreeLattice loc2 (IOSymInteract i o) STStdest
+  -> (AutIntrpr it (Either loc1 loc2) i o, [Pruned loc1 loc2 (IOSymInteract i o)])
 sequentiallyAtPruned (AutInterpretation stateconf1 sts1) mergeLocs sts2 = locs1 `seq` (AutInterpretation newStateConf $ automaton newInitConf newAlphabet switches, pruned)
     where
     locs1 = checkTree "sequentiallyAtPruned" sts1 $ validMergeLocs "sequentiallyAtPruned" sts1 mergeLocs

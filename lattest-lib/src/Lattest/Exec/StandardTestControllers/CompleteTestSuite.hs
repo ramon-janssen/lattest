@@ -176,7 +176,7 @@ runNCompleteTestSuite adapter spec nrSteps delta targetStatesAndSeeds =
 -- Using 'observeControllerState', the set of uncovered transitions can be passed on to the next test.
 randomCoveringTestSelector
   :: forall it loc i o.
-     (After it loc i o, Show i, Show o, Show loc, Ord i, Ord o, Ord (Q it loc), Ord loc
+     (After it loc i o, Show i, Show o, Show loc, Ord i, Ord o, Ord loc
      , it ~ STSFree)
   => AutIntrpr it loc i o
   -> Maybe (Set.Set (Switch loc i o))
@@ -187,7 +187,7 @@ randomCoveringTestSelector intrpr mtocover extraSolutions = randomCoveringTestSe
 -- | As 'randomCoveringTestSelector', starting with the given random seed.
 randomCoveringTestSelectorFromSeed
   :: forall loc i o i' it.
-     (After it loc i o, Show i, Show o, Show loc, Ord i, Ord o, Ord (Q it loc), Ord loc
+     (After it loc i o, Show i, Show o, Show loc, Ord i, Ord o, Ord loc
      , it ~ STSFree, i' ~ GateValue i)
   => AutIntrpr it loc i o
   -> Maybe (Set.Set (Switch loc i o))
@@ -198,7 +198,7 @@ randomCoveringTestSelectorFromSeed intrpr mtocover extraSolutions seed = randomC
 
 randomCoveringTestSelectorFromGen
   :: forall loc i o i' it.
-     (After it loc i o, Show i, Show o, Show loc, Ord i, Ord o, Ord (Q it loc), Ord loc
+     (After it loc i o, Show i, Show o, Show loc, Ord i, Ord o, Ord loc
      , it ~ STSFree, i' ~ GateValue i)
   => AutIntrpr it loc i o
   -> Maybe (Set.Set (Switch loc i o))
@@ -343,7 +343,7 @@ observeInputCoverage = observer mempty update pure
 
 slowRandomInputCoverer
   :: forall it loc i o.
-     (After it loc i o, Show i, Show o, Show loc, Ord i, Ord o, Ord (Q it loc), Ord loc
+     (After it loc i o, Show i, Show o, Show loc, Ord i, Ord o, Ord loc
      , it ~ STSFree)
   => AutIntrpr it loc i o
   -> Maybe (Set.Set (Switch loc i o))
