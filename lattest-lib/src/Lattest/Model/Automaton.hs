@@ -7,13 +7,14 @@
 {-# LANGUAGE FlexibleInstances #-}
 {-# LANGUAGE FunctionalDependencies #-}
 {-# LANGUAGE GADTs #-}
-{-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TupleSections #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE TypeOperators #-}
 {-# LANGUAGE UndecidableInstances #-}
 {-# LANGUAGE TypeApplications #-}
+{-# LANGUAGE ImpredicativeTypes #-}
+{-# LANGUAGE QuantifiedConstraints #-}
 
 {-|
     This module contains the definitions and interpretations of automata models.
@@ -68,7 +69,7 @@ prettyPrintFrom,
 prettyPrintIntrp,
 sanityCheckLTS,
 sanityCheckSTS,
-Intrpr(..), IntrprConstraint,
+Intrpr(..),
 STSFoo
 )
 where
@@ -99,15 +100,16 @@ import Lattest.Model.Symbolic.Expr(Valuation(..), VarModel, Variable(..),Expr(..
 import Data.Some (Some (..))
 import Data.EqP (EqP(..))
 import qualified Data.Dependent.Map as DMap
-import Unsafe.Coerce (unsafeCoerce)
 import Control.Monad.Extra (anyM)
 import Lattest.Model.Symbolic.Internal.ExprDefs (fromConst)
 import Data.Kind (Type)
+import Data.Type.Equality ((:~:)(..))
+import Data.GADT.Compare (GEq(..))
 
 
 
 -- | Any of the STS versions
-type STSFoo it loc i o i' o' = (Tdest it ~ STStdest, T it i o ~ IOSymInteract i o, Q it loc ~ IntrpState loc, Act it i o ~ IOGateValue i' o')
+type STSFoo it loc i o i' o' = (Intrpr it, Tdest it ~ STStdest, T it i o ~ IOSymInteract i o, Q it loc ~ IntrpState loc, Act it i o ~ IOGateValue i' o')
 
 ------------
 -- syntax --
@@ -151,8 +153,7 @@ trans aut loc t = case Map.lookup t (transRel aut loc) of
     Nothing -> error "transition function only defined for transition labels in the automaton alphabet"
 
 
-
-class Intrpr intrprtype where
+class (BooleanConfiguration (M intrprtype), BoundedMonad (M intrprtype), Foldable (M intrprtype)) => Intrpr intrprtype where
   -- | The atomic state of the interpreter: generally either 'loc' (for LTSs) or 'IntrpState loc' (for STSs).
   type family Q intrprtype loc
   -- | The transitions of the automaton: generally either 'IOAct i o' (for LTSs) or 'IOSymInteract i o' (for STSs).
@@ -165,7 +166,7 @@ class Intrpr intrprtype where
   type family Act intrprtype i o
   -- | The (non-)determinism of the automaton. Lattest provides `Det` and `FreeLattice`, but other types are possible.
   type family M intrprtype :: Type -> Type
-type IntrprConstraint intrprtype q t tdest act loc i o = (q ~ Q intrprtype loc, t ~ T intrprtype i o, tdest ~ Tdest intrprtype, act ~ Act intrprtype i o)
+
 
 ---------------
 -- interpret --
@@ -539,23 +540,29 @@ instance (Ord g, TransitionMapping g g') => TransitionMapping (SymInteract g) (G
 instance (Completable (GateValue g'), Ord g, TransitionMapping g g') => TransitionSemantics loc (IntrpState loc) (SymInteract g) STStdest (GateValue g') where
 
 instance (BoundedMonad (M it), STSFoo it loc i o i' o') => StepSemantics it loc i o STStdest where -- m loc (IntrpState loc) (SymInteract g) STStdest (GateValue g') where
-    move (IntrpState _l1 stateValuation) gv@(GateValue _ gateVals) (Just (SymInteract _ gateVars, STSLoc (guard,assign))) l2 =
-        let gateValuation = buildGateValuation gateVars gateVals
-            -- valuation = Map.foldrWithKey (\x xval m -> insertIntoValuation x xval m) gateValuation stateValuation
-            valuation = Valuation $ runValuation stateValuation `DMap.union` runValuation gateValuation
-        in if not $ evalBool valuation guard
-            then implicitDestination gv
-            else let stateValuation2 = Valuation $ DMap.mapWithKey (\var val -> assignNewValue var val valuation assign) $ runValuation stateValuation
-                 in BM.ordReturn $ IntrpState l2 stateValuation2
-        where
-        assignNewValue :: Variable t -> Constant t -> Valuation -> VarModel -> Constant t
-        assignNewValue var oldVal val' assign' = withExprConstraints var
-                                               $ maybe oldVal (evalVal val') (assignedExpr var assign')
-    move (IntrpState _ stateValuation) _ Nothing l2 = BM.ordReturn (IntrpState l2 stateValuation) -- TODO check if this is correct
+  move (IntrpState _l1 stateValuation) gv@(GateValue _ gateVals) (Just (SymInteract _ gateVars, STSLoc (guard,assign))) l2 =
+    let gateValuation = buildGateValuation gateVars gateVals
+        -- valuation = Map.foldrWithKey (\x xval m -> insertIntoValuation x xval m) gateValuation stateValuation
+        valuation = Valuation $ runValuation stateValuation `DMap.union` runValuation gateValuation
+    in if not $ evalBool valuation guard
+        then implicitDestination gv
+        else let stateValuation2 = Valuation $ DMap.mapWithKey (\var val -> assignNewValue var val valuation assign) $ runValuation stateValuation
+              in BM.ordReturn $ IntrpState l2 stateValuation2
+    where
+    assignNewValue :: Variable t -> Constant t -> Valuation -> VarModel -> Constant t
+    assignNewValue var oldVal val' assign' = withExprConstraints var
+                                            $ maybe oldVal (evalVal val') (assignedExpr var assign')
+  move (IntrpState _ stateValuation) _ Nothing l2 = BM.ordReturn (IntrpState l2 stateValuation) -- TODO check if this is correct
 buildGateValuation :: [Some Variable] -> [Some Constant] -> Valuation
---buildGateValuation gateVars gateVals = List.foldr (\(gateVar,gateVal) m -> insertIntoValuation gateVar gateVal m) (Map.empty) (zip gateVars gateVals)
-                                              -------------- TODO: this unsafeCoerce should be replaced by a check, which means we need some type tag in Val
-buildGateValuation gateVars gateVals = assignValues $ (\(Some gateVar, Some gateVal) m -> insertIntoValuation gateVar (unsafeCoerce gateVal) m) <$> zip gateVars gateVals
+buildGateValuation gateVars gateVals = assignValues
+  $ (\(Some gateVar, Some gateVal) m
+    -> insertIntoValuation
+        gateVar
+        (case geq (varType gateVar) (constType gateVal) of
+                                      Just Refl -> gateVal
+                                      _ -> error "type mismatch")
+        m)
+    <$> zip gateVars gateVals
 evalVal :: Valuation -> Expr t -> Constant t
 evalVal valuation e = case eval $ substConst valuation e of
     Right v -> withExprConstraints e $ Constant v

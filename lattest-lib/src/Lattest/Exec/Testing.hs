@@ -52,7 +52,7 @@ where
 
 import Lattest.Model.Alphabet(TestChoice)
 import Lattest.Model.Automaton ( StepSemantics,StepSemantics, AutIntrpr, After, IOAfter, ioAfter, stateConf, AutomatonException, STStdest, Act, Q, Tdest, Intrpr (..))
-import Lattest.Model.BoundedMonad(isConclusive, isForbidden, BoundedConfiguration, OrdMonad, BooleanConfiguration)
+import Lattest.Model.BoundedMonad(isConclusive, isForbidden)
 import Lattest.Adapter.Adapter(Adapter(..), send, tryObserve)
 
 
@@ -60,7 +60,6 @@ import Control.Exception(catch,evaluate)
 
 --import Control.DeepSeq(force)
 import Lattest.Streams.Synchronized (Streamed(..))
-import Data.OrdMonad (OrdTraversable)
 
 -- | The controller of an experiment.
 data ActionController act i r state = ActionController {
@@ -204,7 +203,7 @@ class Intrpr it => RunTester it where
       result returned by the test controller.
   -}
   runTester
-    :: (Show loc, Show i, Show o, Show (m (Tdest it, loc)), BoundedConfiguration m, Foldable m, Ord loc, Ord i, Ord o, forall a. Ord a => Ord (m a), OrdMonad m, TestChoice i' (Act it i o), BooleanConfiguration m, OrdTraversable m, m ~ M it)
+    :: (Show loc, Show i, Show o, Ord loc, Ord i, Ord o, TestChoice i' (Act it i o))
     => AutIntrpr it loc i o
     -> TestController it loc i o state i' r
     -> Adapter (Act it i o) i'
