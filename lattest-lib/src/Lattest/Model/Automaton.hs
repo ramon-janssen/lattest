@@ -15,6 +15,7 @@
 {-# LANGUAGE TypeApplications #-}
 {-# LANGUAGE ImpredicativeTypes #-}
 {-# LANGUAGE QuantifiedConstraints #-}
+{-# OPTIONS_GHC -Wno-redundant-constraints #-}
 
 {-|
     This module contains the definitions and interpretations of automata models.
@@ -202,7 +203,7 @@ data AutIntrpr it loc i o = AutInterpretation {
     automaton is requested. This can be avoided by calling more specific, pre-typed variants of 'interpret' in
     "Lattest.Adapter.StandardAdapters".
 -}
-interpret :: (StepSemantics it loc i o (Tdest it), Ord (Q it loc)) => AutSyntax (M it) loc (T it i o) (Tdest it) -> (loc -> Q it loc) -> AutIntrpr it loc i o
+interpret :: (StepSemantics it loc i o tdest) => AutSyntax (M it) loc (T it i o) (Tdest it) -> (loc -> Q it loc) -> AutIntrpr it loc i o
 interpret aut initState = AutInterpretation { stateConf = initState BM.<#> initConf aut, syntacticAutomaton = aut }
 
 -- | The given model, in the given configuration.
@@ -259,7 +260,7 @@ data Move m t tdest loc = TransitionMove (t, m (tdest, loc)) | LocationMove (m l
     StateSemantics expresses that the interpret of a syntactic location can be expressed in terms of state q. E.g. a location symbolic variables can be 
     given in terms of valuations of these variables.
 -}
-class StateSemantics loc q where
+class (Ord q) => StateSemantics loc q where
     -- | from a state, extract the corresponding location
     asLoc :: q -> loc
 
@@ -280,7 +281,7 @@ type After it loc i o = (StepSemantics it loc i o (Tdest it), TransitionSemantic
 {- |
     Take a step for the given action, according to the step semantics to move from one state configuration to another. May throw an AutomatonException.
 -}
-after :: forall it loc i o. (After it loc i o, Intrpr it, Ord (Q it loc))
+after :: forall it loc i o. (After it loc i o, Intrpr it)
       => AutIntrpr it loc i o -> Act it i o -> AutIntrpr it loc i o
 after aut act = runIdentity $ afterInternal takeTransitionId fmapId aut act
     where
@@ -293,16 +294,16 @@ after aut act = runIdentity $ afterInternal takeTransitionId fmapId aut act
 class (tdest ~ Tdest it) => IOAfter it loc i o tdest where
     ioAfter :: AutIntrpr it loc i o -> Act it i o -> IO (AutIntrpr it loc i o)
 
-instance (After it loc i o, Ord (Q it loc), Tdest it ~ (), Intrpr it) => IOAfter it loc i o () where
+instance (After it loc i o, Tdest it ~ (), Intrpr it) => IOAfter it loc i o () where
     ioAfter aut act = return $ after aut act
 
-instance (StepSemantics it loc i o (Tdest it), IOTransitionSemantics loc (Q it loc) (T it i o) (Tdest it) (Act it i o), BooleanConfiguration (M it), Ord (Q it loc), Ord (T it i o), BM.OrdTraversable (M it), Tdest it ~ STStdest, Intrpr it)
+instance (StepSemantics it loc i o tdest, IOTransitionSemantics loc (Q it loc) (T it i o) (Tdest it) (Act it i o), BooleanConfiguration (M it), Ord (T it i o), BM.OrdTraversable (M it), Tdest it ~ STStdest, Intrpr it)
       => IOAfter it loc i o STStdest where
     ioAfter = afterInternal ioTakeTransition BM.ordTraverse
 
 afterInternal
-  :: forall it loc i o execM
-   . (Intrpr it, StepSemantics it loc i o (Tdest it), Monad execM, Ord (T it i o), Ord (Q it loc))
+  :: forall it loc i o execM tdest
+   . (Intrpr it, StepSemantics it loc i o tdest, Monad execM, Ord (T it i o))
   => (Q it loc -> Set (T it i o) -> Act it i o -> (T it i o -> (M it) (Tdest it, loc)) -> execM (Move (M it) (T it i o) (Tdest it) loc))
   -> ((Q it loc -> execM ((M it) (Q it loc))) -> (M it) (Q it loc) -> execM ((M it) ((M it) (Q it loc))))
   -> AutIntrpr it loc i o
@@ -313,17 +314,10 @@ afterInternal internalTakeTransition fmapmq intrpr act' = do
         toNewStateConfig = afterInternal' @it @loc @i @o internalTakeTransition (alphabet aut) (transRel aut) act'
     stateConf' <- toNewStateConfig `fmapmq` stateConf intrpr
     return $ intrpr { stateConf = BM.ordJoin stateConf' }
-{-
-after :: (StepSemantics it loc i o (Tdest it), Ord q, Ord (m q)) => AutIntrpr it loc i o -> act -> AutIntrpr it loc i o
-after intrpr act' = 
-    let aut = syntacticAutomaton intrpr
-        stateConf' = BM.ordBind (stateConf intrpr) (after' (alphabet aut) (transRel $ aut) act')
-    in intrpr { stateConf = stateConf' }
-    -}
 
 afterInternal'
-  :: forall it loc i o execM
-   . (HasCallStack, Intrpr it, StepSemantics it loc i o (Tdest it), Ord (T it i o), Monad execM, Ord (Q it loc))
+  :: forall it loc i o execM tdest
+   . (HasCallStack, Intrpr it, StepSemantics it loc i o tdest, Ord (T it i o), Monad execM)
   => (Q it loc -> Set (T it i o) -> Act it i o -> (T it i o -> M it (Tdest it, loc)) -> execM (Move (M it) (T it i o) (Tdest it) loc))
   -> Set (T it i o)
   -> (loc -> Map (T it i o) (M it (Tdest it, loc)))
@@ -333,11 +327,7 @@ afterInternal'
 afterInternal' internalTakeTransition alph transMap act q = do
     t <- internalTakeTransition q alph act (lookupAction $ transMap $ asLoc q)
     return $ BM.ordJoin $ case t of
-        LocationMove mloc -> move @it @loc @i @o q act (nothingTTdest transMap) BM.<#> mloc
-            where
-            -- ugly solution to get a Nothing of the type (Maybe (t, tdest)) without ScopedTypeVariables
-            nothingTTdest :: (x1 -> Map t (x2 (tdest, x3))) -> Maybe (t, tdest)
-            nothingTTdest _ = Nothing
+        LocationMove mloc -> move @it @loc @i @o q act Nothing BM.<#> mloc
         TransitionMove (t', mtdestloc) -> moveAlongTransition q act t' BM.<#> mtdestloc
             where
             moveAlongTransition q' act' t'' (tdest, loc) = move @it @loc @i @o q' act' (Just (t'', tdest)) loc
@@ -347,7 +337,7 @@ afterInternal' internalTakeTransition alph transMap act q = do
             Just v -> v
             Nothing -> throw $ ActionOutsideAlphabet callStack
 {-
-after' :: (HasCallStack, StepSemantics it loc i o (Tdest it)) => Set t -> (loc -> Map t (m (tdest, loc))) -> act -> q -> m q
+after' :: (HasCallStack, StepSemantics it loc i o tdest) => Set t -> (loc -> Map t (m (tdest, loc))) -> act -> q -> m q
 after' alph transMap act q = BM.ordJoin $ case takeTransition (asLoc q) alph act (lookupAction $ transMap $ asLoc q) of
     LocationMove mloc -> move q act (nothingTTdest transMap) BM.<#> mloc
         where
@@ -365,7 +355,7 @@ after' alph transMap act q = BM.ordJoin $ case takeTransition (asLoc q) alph act
 -}
 
 -- | Take a sequence of transitions for the given actions.
-afters :: (StepSemantics it loc i o (Tdest it), TransitionSemantics loc (Q it loc) (T it i o) (Tdest it) (Act it i o), Ord (Q it loc), Ord ((M it) (Q it loc)), Show (T it i o), Show ((M it) (Tdest it, loc)), Intrpr it, Ord loc)
+afters :: (StepSemantics it loc i o tdest, TransitionSemantics loc (Q it loc) (T it i o) (Tdest it) (Act it i o), Ord ((M it) (Q it loc)), Show (T it i o), Show ((M it) (Tdest it, loc)), Intrpr it, Ord loc)
        => AutIntrpr it loc i o -> [Act it i o] -> AutIntrpr it loc i o
 afters aut [] = aut
 afters aut (act:acts) = aut `after` act `afters` acts
@@ -404,7 +394,7 @@ actionMenu :: (Foldable m, Ord t, Ord act, FiniteMenu t act, BoundedMonad m) => 
 actionMenu aut = (locationActions aut ++) $ concat $ BM.ordMap asActions $ Set.toList $ transMenu aut
 
 -- | Menu of specified actions that are semantically present in the automaton.
-specifiedMenu :: (Intrpr it, StepSemantics it loc i o (Tdest it), TransitionSemantics loc (Q it loc) (T it i o) (Tdest it) (Act it i o), Ord (Act it i o), Ord (Q it loc), FiniteMenu (T it i o) (Act it i o))
+specifiedMenu :: (Intrpr it, StepSemantics it loc i o tdest, TransitionSemantics loc (Q it loc) (T it i o) (Tdest it) (Act it i o), Ord (Act it i o), FiniteMenu (T it i o) (Act it i o))
     => AutIntrpr it loc i o -> [Act it i o]
 specifiedMenu aut = [act | act <- actionMenu $ syntacticAutomaton aut, isSpecified $ stateConf $ aut `after` act]
 
@@ -420,13 +410,13 @@ specifiedMenu aut = [act | act <- actionMenu $ syntacticAutomaton aut, isSpecifi
 instance TransitionMapping act act where
     asTransition _ = Just
 
-instance (Ord act, Completable act) => TransitionSemantics q q act () act
+instance (Ord q, Ord act, Completable act) => TransitionSemantics q q act () act
 
 instance FiniteMenu act act where
     asActions t = [t]
     locationActions _ = error "unknown what actions are possible"
 
-instance StateSemantics q q where
+instance Ord q => StateSemantics q q where
     asLoc = id
 
 instance (TransitionSemantics loc loc (T it i o) () (Act it i o), BoundedMonad (M it), Tdest it ~ (), Q it loc ~ loc)
@@ -444,7 +434,7 @@ instance TransitionMapping (IOAct i o) (IOSuspAct i o) where
     asTransition _ (Out Quiescence) = Nothing
     asTransition _ other = Just $ fromSuspended other
 
-instance (Ord i, Ord o) => TransitionSemantics q q (IOAct i o) () (IOSuspAct i o) where
+instance (Ord q, Ord i, Ord o) => TransitionSemantics q q (IOAct i o) () (IOSuspAct i o) where
     -- TODO this takeTransition only detects plain 'forbidden', not if hidden in e.g. symbolic locations
     takeTransition loc alph (Out Quiescence) m = LocationMove $ if hasQuiescence (Map.fromSet m alph) then BM.ordReturn loc else forbidden
     takeTransition _ _ act m = TransitionMove (fromSuspended act, m $ fromSuspended act)
@@ -464,7 +454,7 @@ instance TransitionMapping (IOAct i o) (IFAct i o) where
     asTransition _ (In (InputAttempt(_, False))) = Nothing
     asTransition _ other = Just $ fromInputAttempt other
 
-instance (Ord i, Ord o) => TransitionSemantics  q q (IOAct i o) () (IFAct i o) where
+instance (Ord q, Ord i, Ord o) => TransitionSemantics  q q (IOAct i o) () (IFAct i o) where
     -- TODO this takeTransition only detects plain 'forbidden', not if hidden in e.g. symbolic locations
     takeTransition _ _ (In (InputAttempt(i, False))) m =
         let mtdestloc = m $ In i
@@ -487,7 +477,7 @@ instance TransitionMapping (IOAct i o) (SuspendedIF i o) where
     asTransition _ (Out Quiescence) = Nothing
     asTransition _ other = Just $ fromSuspendedInputAttempt other
 
-instance (Ord i, Ord o) => TransitionSemantics q q (IOAct i o) () (SuspendedIF i o) where
+instance (Ord q, Ord i, Ord o) => TransitionSemantics q q (IOAct i o) () (SuspendedIF i o) where
     -- TODO this takeTransition only detects plain 'forbidden', not if hidden in e.g. symbolic locations
     takeTransition _ _ (In (InputAttempt(i, False))) m =
         let mtdestloc = m $ In i
@@ -525,7 +515,7 @@ instance Completable (IOGateValue i o) where
 instance Completable (IOSymInteract i o) where
     implicitDestination (SymInteract g _ ) = implicitDestination g
 
-instance StateSemantics a (IntrpState a) where
+instance Ord a => StateSemantics a (IntrpState a) where
     asLoc (IntrpState l _) = l
 
 instance (Ord g, TransitionMapping g g') => TransitionMapping (SymInteract g) (GateValue g') where
@@ -547,9 +537,9 @@ instance (Ord g, TransitionMapping g g') => TransitionMapping (SymInteract g) (G
                               <> List.intercalate ", " (map (\(Some (Constant v)) -> show v) vals)
                               <> "]"
 
-instance (Completable (GateValue g'), Ord g, TransitionMapping g g') => TransitionSemantics loc (IntrpState loc) (SymInteract g) STStdest (GateValue g') where
+instance (Ord loc, Completable (GateValue g'), Ord g, TransitionMapping g g') => TransitionSemantics loc (IntrpState loc) (SymInteract g) STStdest (GateValue g') where
 
-instance (BoundedMonad (M it), STSFoo it loc i o i' o') => StepSemantics it loc i o STStdest where -- m loc (IntrpState loc) (SymInteract g) STStdest (GateValue g') where
+instance (Ord loc, BoundedMonad (M it), STSFoo it loc i o i' o') => StepSemantics it loc i o STStdest where -- m loc (IntrpState loc) (SymInteract g) STStdest (GateValue g') where
   move (IntrpState _l1 stateValuation) gv@(GateValue _ gateVals) (Just (SymInteract _ gateVars, STSLoc (guard,assign))) l2 =
     let gateValuation = buildGateValuation gateVars gateVals
         -- valuation = Map.foldrWithKey (\x xval m -> insertIntoValuation x xval m) gateValuation stateValuation
@@ -583,13 +573,13 @@ evalBool valuation = fromConst . evalVal valuation
 --------------------
 -- STS without quiescence or input-failure
 --------------------
-instance (Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o) where
+instance (Ord loc, Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (IOSymInteract i o) STStdest (IOGateValue i o) where
   ioTakeTransition q alph act m = return $ takeTransition q alph act m
 
 --------------------
 -- STS quiescence --
 --------------------
-instance (Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (IOSymInteract i o) STStdest (IOSuspGateValue i o) where
+instance (Ord loc, Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (IOSymInteract i o) STStdest (IOSuspGateValue i o) where
     -- TODO this takeTransition only detects plain 'forbidden', not if hidden in e.g. symbolic locations
     -- TODO I don't understand the above comment; nothing here is detecting any forbiddens (same goes for the other places with this exact comment)
     ioTakeTransition (IntrpState loc stateVal) alph (GateValue (Out Quiescence) vs) m
@@ -610,7 +600,7 @@ hasSymbolicQuiescence stateVal m = do
 -----------------------
 -- STS input-failure --
 -----------------------
-instance (Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (IOSymInteract i o) STStdest (IFGateValue i o) where
+instance (Ord loc, Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (IOSymInteract i o) STStdest (IFGateValue i o) where
     ioTakeTransition (IntrpState _ stateVal) alph (GateValue (In (InputAttempt(i, False))) gateVals) m =
         case asTransition alph (coerceIO (GateValue (In (InputAttempt (i, True))) gateVals) alph) of
             Nothing -> error "TransitionSemantics IFGateValue: error"
@@ -632,7 +622,7 @@ instance (Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (IOSymInte
 -- STS input-failure + quiescence --
 ------------------------------------
 -- Ideally this would automatically follow from the above two interpretations stacked to avoid the boilerplate below, but that is a hassle
-instance (Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (IOSymInteract i o) STStdest (SuspendedIFGateValue i o) where
+instance (Ord loc, Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (IOSymInteract i o) STStdest (SuspendedIFGateValue i o) where
     ioTakeTransition (IntrpState loc stateVal) alph (GateValue (Out Quiescence) _) m = do
         qui <- hasSymbolicQuiescence stateVal (Map.fromSet m alph)
         return $ LocationMove $ if qui then BM.ordReturn loc else forbidden

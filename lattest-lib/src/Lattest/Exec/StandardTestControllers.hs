@@ -104,7 +104,7 @@ selector state sel upd = TestController {
 {- |
     A 'TestSelector' that picks inputs uniformly pseudo-randomly from the outgoing transitions from the current state configuration.
 -}
-randomTestSelector :: (After it loc i o, FiniteMenu (T it i o) (Act it i o), TestChoice i' (Act it i o), Ord (Act it i o), Intrpr it, Ord (Q it loc))
+randomTestSelector :: (After it loc i o, FiniteMenu (T it i o) (Act it i o), TestChoice i' (Act it i o), Ord (Act it i o), Intrpr it)
     => IO (TestSelector it loc i o StdGen i')
 randomTestSelector = randomTestSelectorFromGen <$> initStdGen
 
@@ -112,7 +112,7 @@ randomTestSelector = randomTestSelectorFromGen <$> initStdGen
     A 'TestSelector' that picks inputs uniformly pseudo-randomly from the outgoing transitions from the current state configuration, starting with
     the given random seed.
 -}
-randomTestSelectorFromSeed :: (After it loc i o, FiniteMenu (T it i o) (Act it i o), TestChoice i' (Act it i o), Ord (Act it i o), Intrpr it, Ord (Q it loc))
+randomTestSelectorFromSeed :: (After it loc i o, FiniteMenu (T it i o) (Act it i o), TestChoice i' (Act it i o), Ord (Act it i o), Intrpr it)
     => Int -> TestSelector it loc i o StdGen i'
 randomTestSelectorFromSeed i = randomTestSelectorFromGen $ mkStdGen i
 
@@ -120,7 +120,7 @@ randomTestSelectorFromSeed i = randomTestSelectorFromGen $ mkStdGen i
     A 'TestSelector' that picks inputs uniformly pseudo-randomly from the outgoing transitions from the current state configuration, based on the
     given random generator.
 -}
-randomTestSelectorFromGen :: (After it loc i o, FiniteMenu (T it i o) (Act it i o), TestChoice i' (Act it i o), RandomGen g, Ord (Act it i o), Intrpr it, Ord (Q it loc))
+randomTestSelectorFromGen :: (After it loc i o, FiniteMenu (T it i o) (Act it i o), TestChoice i' (Act it i o), RandomGen g, Ord (Act it i o), Intrpr it)
     => g -> TestSelector it loc i o g i'
 randomTestSelectorFromGen g = selector g randomSelectTest (\s _ _ _ -> return $ Just s)
     where
@@ -330,7 +330,7 @@ stopAfterSteps n = stopCondition n (\n' _ _ _ -> return $ if n' <= 1 then Nothin
     output that leads to a state with a choice between inputs and outputs, or to a state without outgoing outputs. If there is no such point
     within the given number of additional actions (the trailing cap), stop testing anyway.
 -}
-stopAfterStepsAtOutput :: forall it loc i o i' o'. (After it loc i o, Ord loc, STSFoo it loc i o i' o')
+stopAfterStepsAtOutput :: forall it loc i o i' o'. (After it loc i o, STSFoo it loc i o i' o')
     => Int -> Int -> StopCondition it loc i o Int
 stopAfterStepsAtOutput cap trailingCap = stopCondition 0 $ \steps intrpr act mq -> return $
     let steps' = steps + 1
