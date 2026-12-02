@@ -1,6 +1,5 @@
 {-# OPTIONS_HADDOCK hide, prune #-}
 {-# LANGUAGE GADTs #-}
-{-# LANGUAGE TypeApplications #-}
 {-# LANGUAGE BlockArguments #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE ViewPatterns #-}
@@ -211,6 +210,7 @@ solveGuardAmong extraSolutions vars guard = StateT $ \randomgen ->
     hasMultipleValues :: Some Variable -> Bool
     hasMultipleValues (Some var) = case varType var of
       E.UnitType -> False
+      E.TupleType a b -> hasMultipleValues (Some $ Variable (varName var) a) || hasMultipleValues (Some $ Variable (varName var) b)
       _ -> True
 
     atleastoneisdifferent :: Valuation -> SymGuard

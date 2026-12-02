@@ -1,5 +1,7 @@
 {-# LANGUAGE FlexibleInstances #-}
 {-# LANGUAGE UndecidableInstances #-}
+{-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE QuantifiedConstraints #-}
 
 {- |
     A simple implementation of 'Functor' and 'Monad' with 'Ord' constraints, to make operations on those data types more efficient.
@@ -34,7 +36,7 @@ import qualified Data.Set as Set
     The composition law is only required if the extensionality property of type class 'Eq' holds for the domain of @f@. Effectively, this states
     that 'Eq' should behave like proper equality for @f@, or conversely, if @x '==' y@ and @f x '/=' f y@, then compositionality is not expected to hold.
 -}
-class OrdFunctor f where
+class (forall a. Ord a => Ord (f a)) => OrdFunctor f where
     -- | Map a function over a functorial type, just like 'fmap', but with an additional 'Ord' constraint.
     ordMap :: (Ord b) => (a -> b) -> f a -> f b
 
@@ -43,7 +45,7 @@ class OrdFunctor f where
 (<#>) = ordMap
 
 -- | Any 'Functor' is also an 'OrdFunctor', ignoring the 'Ord' constraint..
-instance {-# OVERLAPPABLE #-} Functor f => OrdFunctor f where
+instance {-# OVERLAPPABLE #-} (Functor f, forall a. Ord a => Ord (f a)) => OrdFunctor f where
     ordMap = fmap
 
 {-|
@@ -57,7 +59,7 @@ class (OrdFunctor m) => OrdMonad m where
     ordBind :: (Ord b) => m a -> (a -> m b) -> m b
 
 -- | Any 'Monad' is also an 'OrdMonad', ignoring the 'Ord' constraint.
-instance {-# OVERLAPPABLE #-} Monad m => OrdMonad m where
+instance {-# OVERLAPPABLE #-} (Monad m, OrdFunctor m) => OrdMonad m where
     ordBind = (>>=)
     ordReturn = return
 
@@ -91,7 +93,7 @@ class (OrdFunctor t, Foldable t) => OrdTraversable t where
     ordSequence :: (Monad m, Ord a) => t (m a) -> m (t a)
     ordSequence = ordSequenceA
 
-instance {-# OVERLAPPABLE #-} (Foldable t, Traversable t) => OrdTraversable t where
+instance {-# OVERLAPPABLE #-} (OrdFunctor t, Foldable t, Traversable t) => OrdTraversable t where
   ordTraverse = traverse
   ordSequenceA = sequenceA
 

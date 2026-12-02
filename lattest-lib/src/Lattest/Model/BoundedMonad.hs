@@ -2,6 +2,8 @@
 {-# LANGUAGE GeneralizedNewtypeDeriving #-}
 {-# LANGUAGE DeriveFoldable #-}
 {-# LANGUAGE ConstraintKinds #-}
+{-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE QuantifiedConstraints #-}
 
 {- |
     A /bounded monad/ is a type constructor which represents the observable perspective on the state of an automaton, also called a
@@ -234,8 +236,8 @@ data Specifiedness = Underspecified | Forbidden | Indefinite deriving (Eq, Ord, 
 {-|
     Specifiedness configurations are state configurations which have a representation for forbidden and underspecified configurations.
 -}
-class BoundedConfiguration m where
-    forbidden :: m t -- ^ The forbidden state configuration. 
+class (forall a. Show a => Show (m a)) => BoundedConfiguration m where
+    forbidden :: m t -- ^ The forbidden state configuration.
     underspecified :: m t -- ^ The underspecified state configuration.
     isForbidden :: m t -> Bool -- ^ Is this state configuration forbidden?
     isUnderspecified :: m t -> Bool -- ^ Is this state configuration underspecified?
