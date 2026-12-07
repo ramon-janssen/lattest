@@ -104,7 +104,7 @@ selector state sel upd = TestController {
 {- |
     A 'TestSelector' that picks inputs uniformly pseudo-randomly from the outgoing transitions from the current state configuration.
 -}
-randomTestSelector :: (After it loc i o, FiniteMenu (T it i o) (Act it i o), TestChoice i' (Act it i o), Ord (Act it i o), Intrpr it)
+randomTestSelector :: (After it loc i o, FiniteMenu (T it i o) (Act it i o), TestChoice i' (Act it i o), Ord (Act it i o))
     => IO (TestSelector it loc i o StdGen i')
 randomTestSelector = randomTestSelectorFromGen <$> initStdGen
 
@@ -112,7 +112,7 @@ randomTestSelector = randomTestSelectorFromGen <$> initStdGen
     A 'TestSelector' that picks inputs uniformly pseudo-randomly from the outgoing transitions from the current state configuration, starting with
     the given random seed.
 -}
-randomTestSelectorFromSeed :: (After it loc i o, FiniteMenu (T it i o) (Act it i o), TestChoice i' (Act it i o), Ord (Act it i o), Intrpr it)
+randomTestSelectorFromSeed :: (After it loc i o, FiniteMenu (T it i o) (Act it i o), TestChoice i' (Act it i o), Ord (Act it i o))
     => Int -> TestSelector it loc i o StdGen i'
 randomTestSelectorFromSeed i = randomTestSelectorFromGen $ mkStdGen i
 
@@ -120,7 +120,7 @@ randomTestSelectorFromSeed i = randomTestSelectorFromGen $ mkStdGen i
     A 'TestSelector' that picks inputs uniformly pseudo-randomly from the outgoing transitions from the current state configuration, based on the
     given random generator.
 -}
-randomTestSelectorFromGen :: (After it loc i o, FiniteMenu (T it i o) (Act it i o), TestChoice i' (Act it i o), RandomGen g, Ord (Act it i o), Intrpr it)
+randomTestSelectorFromGen :: (After it loc i o, FiniteMenu (T it i o) (Act it i o), TestChoice i' (Act it i o), RandomGen g, Ord (Act it i o))
     => g -> TestSelector it loc i o g i'
 randomTestSelectorFromGen g = selector g randomSelectTest (\s _ _ _ -> return $ Just s)
     where

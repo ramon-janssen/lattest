@@ -11,7 +11,7 @@ import Lattest.Exec.ADG.SplitGraph(Evidence(..))
 import Lattest.Model.Alphabet(IOAct(..))
 import Lattest.Model.BoundedMonad(Det(..))
 import Lattest.Model.Automaton(AutSyntax)
-import Lattest.Model.StandardAutomata(ConcreteSuspAutIntrpr, accessSequences, detConcTransFromRel,ioAlphabet,automaton,interpretQuiescentConcrete, accessSequences)
+import Lattest.Model.StandardAutomata(ConcreteSuspDetIntrpr, accessSequences, detConcTransFromRel,ioAlphabet,automaton,interpretQuiescentConcrete, accessSequences)
 
 trans :: Integer -> Map.Map (IOAct String String) (Det ((), Integer))
 Just trans = detConcTransFromRel
@@ -29,7 +29,7 @@ initialConfiguration :: Det Integer
 initialConfiguration = pure 1
 spec :: AutSyntax Det Integer (IOAct String String) ()
 spec = automaton initialConfiguration alphabet trans
-model :: ConcreteSuspAutIntrpr Det Integer String String
+model :: ConcreteSuspDetIntrpr Integer String String
 model = interpretQuiescentConcrete spec
 
 testADG :: Test

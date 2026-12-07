@@ -367,6 +367,11 @@ instance Intrpr ConcreteInputAttemptDet where
   type Tdest ConcreteInputAttemptDet = ()
   type M ConcreteInputAttemptDet = Det
 
+instance RunTester ConcreteInputAttemptDet where
+  runTester intrpr
+    | not (sanityCheckLTS intrpr) = error "check failed"
+    | otherwise = runLTSTester intrpr
+
 -- | Interpret syntactical states and actions are directly as literal, semantical states and actions, but with input failures as possible input observations.
 interpretInputAttemptConcrete :: (Ord i, Ord o, Ord loc)
   => AutSyntax Det loc (IOAct i o) ()
@@ -382,6 +387,11 @@ instance Intrpr ConcreteInputAttemptFree where
   type Act ConcreteInputAttemptFree i o = IFAct i o
   type Tdest ConcreteInputAttemptFree = ()
   type M ConcreteInputAttemptFree = FreeLattice
+
+instance RunTester ConcreteInputAttemptFree where
+  runTester intrpr
+    | not (sanityCheckLTS intrpr) = error "check failed"
+    | otherwise = runLTSTester intrpr
 
 -- | Interpret syntactical states and actions are directly as literal, semantical states and actions, but with input failures as possible input observations.
 interpretInputAttemptConcreteFree :: (Ord i, Ord o, Ord loc)
@@ -399,6 +409,11 @@ instance Intrpr ConcreteSuspInputAttemptDet where
   type Tdest ConcreteSuspInputAttemptDet = ()
   type M ConcreteSuspInputAttemptDet = Det
 
+instance RunTester ConcreteSuspInputAttemptDet where
+  runTester intrpr
+    | not (sanityCheckLTS intrpr) = error "check failed"
+    | otherwise = runLTSTester intrpr
+
 -- | Interpret syntactical states and actions are directly as literal, semantical states and actions, but with timeouts and input failures as possible observations.
 interpretQuiescentInputAttemptConcrete :: (Ord i, Ord o, Ord loc)
   => AutSyntax Det loc (IOAct i o) ()
@@ -414,6 +429,11 @@ instance Intrpr ConcreteSuspInputAttemptFree where
   type Act ConcreteSuspInputAttemptFree i o = SuspendedIF i o
   type Tdest ConcreteSuspInputAttemptFree = ()
   type M ConcreteSuspInputAttemptFree = FreeLattice
+
+instance RunTester ConcreteSuspInputAttemptFree where
+  runTester intrpr
+    | not (sanityCheckLTS intrpr) = error "check failed"
+    | otherwise = runLTSTester intrpr
 
 -- | Interpret syntactical states and actions are directly as literal, semantical states and actions, but with timeouts and input failures as possible observations.
 interpretQuiescentInputAttemptFree :: (Ord i, Ord o, Ord loc)

@@ -73,11 +73,11 @@ import qualified Lattest.Adapter.Adapter as Adapter
 import Lattest.Adapter.StandardAdapters(pureAdapter, pureMealyAdapter)
 import Lattest.Exec.StandardTestControllers
 import Lattest.Exec.Testing(runSTSTester, Verdict(..), RunTester (..))
-import Lattest.Model.Automaton(after, AutIntrpr, stateConf,automaton,IntrpState(..),prettyPrintIntrp,stsTLoc,STStdest,alphabet,syntacticAutomaton,reachable)
-import Lattest.Model.StandardAutomata( interpretSTS,IOSTS, STSIntrp, interpretSTSQuiescentInputAttemptConcrete, sequentiallyAt, (|>), selfSequentiallyAt,CheckLoc(..), prependOutputChecks, (|>>), (//\\), (\\//), conjunctionAll, disjunctionAll, sequentiallyAtPruned, selfSequentiallyAtPruned, Pruned(..))
+import Lattest.Model.Automaton(after, stateConf,automaton,IntrpState(..),prettyPrintIntrp,stsTLoc,STStdest,alphabet,syntacticAutomaton,reachable)
+import Lattest.Model.StandardAutomata( interpretSTS,IOSTS, sequentiallyAt, (|>), selfSequentiallyAt,CheckLoc(..), prependOutputChecks, (|>>), (//\\), (\\//), conjunctionAll, disjunctionAll, sequentiallyAtPruned, selfSequentiallyAtPruned, Pruned(..), IOSTSIntrp, IOSTSIntrpFree, interpretSTSFree, interpretSTSQuiescentInputAttempt)
 import Lattest.Model.Alphabet(IOAct(..), Suspended(..), SuspendedIF, SuspendedIFGateValue, δ, SymInteract(..),GateValue(..), gateValueAsIOAct,toIOGateValue, InputAttempt(..), IOSymInteract)
 import Lattest.Model.BoundedMonad(Det, (/\), (\/), underspecified, forbidden, FreeLattice, atom, disjunction, isSpecified, isAllowed, specifiedness, Specifiedness(..), ordReturn, (<#>))
-import Reference.FreeLatticeSlow(FreeLatticeSlow(..))
+import Reference.FreeLatticeSlow(FreeLatticeSlow(..), IOSTSIntrpFreeSlow, interpretSTSQuiescentInputAttemptFreeSlow, interpretSTSFreeSlow)
 import Algebra.Lattice.Free(Free(..))
 import Algebra.Lattice.Levitated(Levitated(..))
 import Lattest.Model.Symbolic.SolveSTS(seTree', interactsToSpecifiedCondition, interactsToAllowedCondition)
@@ -111,7 +111,7 @@ stsExample =
             1 -> Map.fromList [(ok, pure (stsTLoc okGuard noAssignment, 0))]
             2 -> Map.empty
     in automaton initConf (Set.fromList [water,ok,coffee]) switches
-stsExampleIntrpr :: STSIntrp Det Integer (IOAct String String)
+stsExampleIntrpr :: IOSTSIntrp Integer String String
 stsExampleIntrpr = interpretSTS stsExample stsExampleInitAssign
 
 getSTSIntrpState :: Integer ->  Integer -> Det (IntrpState Integer)
@@ -157,7 +157,7 @@ stsExample' =
             1 -> Map.fromList [(ok, pure (stsTLoc okGuard noAssignment, 0))]
             2 -> Map.empty
     in automaton initConf (Set.fromList [water,ok,coffee]) switches
-stsExampleIntrpr' :: STSIntrp Det Integer (IOAct String String)
+stsExampleIntrpr' :: IOSTSIntrp Integer String String
 stsExampleIntrpr' = interpretSTS stsExample' stsExampleInitAssign'
 
 getSTSIntrpState'' :: Integer -> [[Integer]] -> Det (IntrpState Integer)
@@ -242,11 +242,10 @@ impExampleCorrect = do
 testSTSTestSelection :: Test
 testSTSTestSelection = TestCase $ do
     let nrSteps = 37
-
     let testSelector = randomDataOrWaitForOutputTestSelectorFromSeed 10 456 0.05 `untilCondition` stopAfterSteps nrSteps
                 `observingOnly` traceObserver `andObserving` stateObserver `andObserving` inconclusiveStateObserver
     imp <- impExampleCorrect
-    (verdict, ((observed, _), _)) <- runSTSTester (interpretSTSQuiescentInputAttemptConcrete stsExample stsExampleInitAssign) testSelector imp
+    (verdict, ((observed, _), _)) <- runSTSTester (interpretSTSQuiescentInputAttempt stsExample stsExampleInitAssign) testSelector imp
     let checkObserved = go 0 observed
     let exampleObserved = [
         -- TODO: inp, out seem to be the same as inpL, outL?
@@ -337,8 +336,8 @@ stsExampleFloat =
             2 -> Map.empty
     in automaton initConf (Set.fromList [water,ok,coffee]) switches
 
-stsExampleIntrprFloat :: STSIntrp FreeLattice Integer (IOAct String String)
-stsExampleIntrprFloat = interpretSTS stsExampleFloat stsExampleInitAssignFloat
+stsExampleIntrprFloat :: IOSTSIntrpFree Integer String String
+stsExampleIntrprFloat = interpretSTSFree stsExampleFloat stsExampleInitAssignFloat
 
 getSTSIntrpStateFloat :: Integer -> Double -> FreeLattice (IntrpState Integer)
 getSTSIntrpStateFloat loc val = disjunction [IntrpState loc $ Valuation $ DMap.singleton (Variable "x" FloatType) (Constant val)]
@@ -379,11 +378,11 @@ stsExample2 =
     in ( automaton initConf  (Set.fromList [water,ok,coffee]) switches
        , automaton initConf2 (Set.fromList [water,ok,coffee]) switches2)
 
-stsExampleIntrpr2a :: STSIntrp FreeLattice Integer (IOAct String String)
-stsExampleIntrpr2a = interpretSTS (fst stsExample2) stsExampleInitAssign
+stsExampleIntrpr2a :: IOSTSIntrpFree Integer String String
+stsExampleIntrpr2a = interpretSTSFree (fst stsExample2) stsExampleInitAssign
 
-stsExampleIntrpr2b :: STSIntrp FreeLattice Integer (IOAct String String)
-stsExampleIntrpr2b = interpretSTS (snd stsExample2) stsExampleInitAssign
+stsExampleIntrpr2b :: IOSTSIntrpFree Integer String String
+stsExampleIntrpr2b = interpretSTSFree (snd stsExample2) stsExampleInitAssign
 
 -- NOTE: Automaton a conjuncts the switches that start from the initial location, while automaton b
 -- conjuncts the initial states.
@@ -478,7 +477,7 @@ testLatticeSTSParameterized' testName inputThenOut comp splitFirst p1 p2 q2 expe
     let testSelector = randomDataOrWaitForOutputTestSelectorFromSeed 10 456 0.0 `untilCondition` stopAfterSteps nrSteps
                 `observingOnly` traceObserver `andObserving` stateObserver `andObserving` inconclusiveStateObserver
     imp <- impParameterized startType endType p1 p2 q2
-    let specIntrpr = interpretSTSQuiescentInputAttemptConcrete (specParameterized startType endType comp splitFirst) stsExampleInitAssign
+    let specIntrpr = interpretSTSQuiescentInputAttemptFreeSlow (specParameterized startType endType comp splitFirst) stsExampleInitAssign
     (verdict, ((observed, _), _)) <- runSTSTester specIntrpr testSelector imp
 
     case expectedNonConformalTrace of
@@ -578,7 +577,7 @@ testLatticeSTSQuiescentPass testName _ = TestCase $ do
     let testSelector = randomDataOrWaitForOutputTestSelectorFromSeed 10 456 0.0 `untilCondition` stopAfterSteps nrSteps
                 `observingOnly` traceObserver `andObserving` stateObserver `andObserving` inconclusiveStateObserver
     imp <- impQParameterized In 2
-    let specIntrpr = interpretSTSQuiescentInputAttemptConcrete specQ stsExampleInitAssign
+    let specIntrpr = interpretSTSQuiescentInputAttemptFreeSlow specQ stsExampleInitAssign
     (verdict, ((observed, _), _)) <- runSTSTester specIntrpr testSelector imp
 
     assertEqual (testName ++ ": expected Pass after " ++ show observed) Pass verdict
@@ -594,7 +593,7 @@ testLatticeSTSQuiescentFail1 testName splitFirst = TestCase $ do
     let testSelector = randomDataOrWaitForOutputTestSelectorFromSeed 10 456 0.0 `untilCondition` stopAfterSteps nrSteps
                 `observingOnly` traceObserver `andObserving` stateObserver `andObserving` inconclusiveStateObserver
     imp <- impQParameterized In 2
-    let specIntrpr = interpretSTSQuiescentInputAttemptConcrete (specParameterized In Out (\/) splitFirst) stsExampleInitAssign
+    let specIntrpr = interpretSTSQuiescentInputAttemptFreeSlow (specParameterized In Out (\/) splitFirst) stsExampleInitAssign
     (verdict, ((observed, _), _)) <- runSTSTester specIntrpr testSelector imp
 
     assertEqual (testName ++ ": expected Pass after " ++ show observed) Fail verdict
@@ -610,7 +609,7 @@ testLatticeSTSQuiescentFail2 testName _ = TestCase $ do
     let testSelector = randomDataOrWaitForOutputTestSelectorFromSeed 10 456 0.0 `untilCondition` stopAfterSteps nrSteps
                 `observingOnly` traceObserver `andObserving` stateObserver `andObserving` inconclusiveStateObserver
     imp <- impParameterized In Out 2 42 42
-    let specIntrpr = interpretSTSQuiescentInputAttemptConcrete specQ stsExampleInitAssign
+    let specIntrpr = interpretSTSQuiescentInputAttemptFreeSlow specQ stsExampleInitAssign
     (verdict, ((observed, _), _)) <- runSTSTester specIntrpr testSelector imp
 
     assertEqual (testName ++ ": expected Pass after " ++ show observed) Fail verdict
@@ -665,7 +664,7 @@ testLatticeSTSUnimplementable testName splitFirst = TestCase $ do
     let testSelector = randomDataOrWaitForOutputTestSelectorFromSeed 10 456 0.0 `untilCondition` stopAfterSteps nrSteps
                 `observingOnly` traceObserver `andObserving` stateObserver `andObserving` inconclusiveStateObserver
     imp <- impQParameterized In 2
-    let specIntrpr = interpretSTSQuiescentInputAttemptConcrete (specUnimplementableParameterized splitFirst) stsExampleInitAssign
+    let specIntrpr = interpretSTSQuiescentInputAttemptFreeSlow (specUnimplementableParameterized splitFirst) stsExampleInitAssign
     (verdict, ((observed, _), _)) <- runSTSTester specIntrpr testSelector imp
 
     assertEqual (testName ++ ": expected Fail after " ++ show observed) Fail verdict
@@ -706,7 +705,7 @@ guardedInputSTS =
 guardedInputInitAssign :: Valuation
 guardedInputInitAssign = Valuation $ DMap.singleton ivar (Constant 42)
 
-guardedInputModel :: STSIntrp Det Bool (IOAct Divisibility ())
+guardedInputModel :: IOSTSIntrp Bool Divisibility ()
 guardedInputModel = interpretSTS guardedInputSTS guardedInputInitAssign
 
 testSTSDataSelectionGuardedInput :: Test
@@ -783,8 +782,8 @@ branchingSTS g1 g2 op0 op1 op2 =
             _ -> Map.empty
     in automaton (atom 0 :: FreeLattice Integer) (Set.fromList [g1, g2]) switches
 
-branchingIntrpr :: SymInteract (IOAct String String) -> SymInteract (IOAct String String) -> Branch -> Branch -> Branch -> STSIntrp FreeLattice Integer (IOAct String String)
-branchingIntrpr g1 g2 op0 op1 op2 = interpretSTS (branchingSTS g1 g2 op0 op1 op2) branchInitAssign
+branchingIntrpr :: SymInteract (IOAct String String) -> SymInteract (IOAct String String) -> Branch -> Branch -> Branch -> IOSTSIntrpFree Integer String String
+branchingIntrpr g1 g2 op0 op1 op2 = interpretSTSFree (branchingSTS g1 g2 op0 op1 op2) branchInitAssign
 
 -- Path conditions over the branching STS, exercising disjunctive vs conjunctive branching in the CNF monad, for
 -- inputs and outputs. asDualExpr reads the configuration dually, but the input/output distinction is whether an
@@ -886,17 +885,17 @@ composedCoffeeMachine =
             -- terminal locations (a2, b2, c2): map every interaction explicitly to unspecified
             _ -> Map.fromList [(gate, underspecified) | gate <- [water, a, b, tea, espresso, take]]
     in automaton initConf (Set.fromList [water,a,b,tea,espresso,take]) switches
-composedCoffeeMachineIntrpr :: STSIntrp FreeLatticeSlow String (IOAct String String)
-composedCoffeeMachineIntrpr = interpretSTS composedCoffeeMachine composedCoffeeMachineAssign
+composedCoffeeMachineIntrpr :: IOSTSIntrpFreeSlow String String String
+composedCoffeeMachineIntrpr = interpretSTSFreeSlow composedCoffeeMachine composedCoffeeMachineAssign
 
 -- Pretty-print the entire current intermediate symbolic-execution tree (`Solve.seTree`), up to a given depth. The
 -- configuration monad is fixed to `FreeLatticeSlow` so that we can render its ∧/∨/⊤/⊥ structure directly (no
 -- normalization or deduplication), interleaved with the step / if-then-else structure of the tree.
-prettySeTree :: forall loc g
+prettySeTree :: forall loc
               . (Ord loc)
              => Int
              -> FreeLatticeSlow (Solve.SETree FreeLatticeSlow String String loc)
-             -> AutIntrpr FreeLatticeSlow loc (IntrpState loc) (IOSymInteract String String) STStdest (GateValue g)
+             -> IOSTSIntrpFreeSlow loc String String
              -> String
 prettySeTree depth t0 intrpr = unlines ("configuration:" : goConf "  " (goTree depth) t0)
     where
@@ -1040,7 +1039,7 @@ genConstantForType _ = error "not used at other types"
 -- | Generate a concrete trace over a model's alphabet: pick interactions (and hence their symbolic parameters) from
 -- the syntactic automaton, then fill in a value for each parameter. Traces are kept short, both because the toy
 -- models are shallow and because the non-normalising FreeLatticeSlow configuration grows with the trace length.
-genConcreteTrace :: STSIntrp m loc (IOAct String String) -> Gen [ConcreteStep]
+-- genConcreteTrace :: STSIntrp m loc (IOAct String String) -> Gen [ConcreteStep]
 genConcreteTrace intrpr = do
     let alph = Set.toList $ alphabet $ syntacticAutomaton intrpr
     len <- choose (0, 4)
@@ -1137,8 +1136,8 @@ stsConjOfDifferentVals =
 getSTSIntrpState' :: Integer ->  Integer -> FreeLattice (IntrpState Integer)
 getSTSIntrpState' loc val = ordReturn $ IntrpState loc $ Valuation $ DMap.singleton (Variable "x" IntType) (Constant val)
 
-stsConjOfDifferentValsIntrpr :: STSIntrp FreeLattice Integer (IOAct String String)
-stsConjOfDifferentValsIntrpr = interpretSTS treeSTS branchInitAssign
+stsConjOfDifferentValsIntrpr :: IOSTSIntrpFree Integer String String
+stsConjOfDifferentValsIntrpr = interpretSTSFree treeSTS branchInitAssign
 
 testConjunctionOfDifferentValuations :: Test
 testConjunctionOfDifferentValuations = TestCase $ do
@@ -1211,21 +1210,21 @@ stsCoffeeTree =
             _ -> Map.empty
     in automaton initConf (Set.fromList [someWater, done, error, grindCoffee]) switches
 
-stsSeqComposed :: STSIntrp FreeLattice (Either Integer Integer) (IOAct String String)
-stsSeqComposed = interpretSTS (stsPrelude |> stsExampleFL) stsExampleInitAssign
+stsSeqComposed :: IOSTSIntrpFree (Either Integer Integer) String String
+stsSeqComposed = interpretSTSFree (stsPrelude |> stsExampleFL) stsExampleInitAssign
 
-stsSeqComposedAt :: STSIntrp FreeLattice (Either Integer Integer) (IOAct String String)
-stsSeqComposedAt = interpretSTS (sequentiallyAt stsPrelude [1,2] stsExampleFL) stsExampleInitAssign
+stsSeqComposedAt :: IOSTSIntrpFree (Either Integer Integer) String String
+stsSeqComposedAt = interpretSTSFree (sequentiallyAt stsPrelude [1,2] stsExampleFL) stsExampleInitAssign
 
-modelCoffeeTree :: STSIntrp FreeLattice Integer (IOAct String String)
-modelCoffeeTree = interpretSTS stsCoffeeTree stsExampleInitAssign
+modelCoffeeTree :: IOSTSIntrpFree Integer String String
+modelCoffeeTree = interpretSTSFree stsCoffeeTree stsExampleInitAssign
 
-stsCoffeeTreeComposed :: STSIntrp FreeLattice (Either Integer Integer) (IOAct String String)
+stsCoffeeTreeComposed :: IOSTSIntrpFree (Either Integer Integer) String String
 prunedTransitions :: [Pruned Integer Integer (IOSymInteract String String)]
 (stsCoffeeTreeComposed, prunedTransitions) = sequentiallyAtPruned modelCoffeeTree [3,4,5] stsCoffeeTree
-stsCoffeeTreeComposed1 :: STSIntrp FreeLattice (Either Integer Integer) (IOAct String String)
+stsCoffeeTreeComposed1 :: IOSTSIntrpFree (Either Integer Integer) String String
 prunedTransitions1 :: [Pruned Integer Integer (IOSymInteract String String)]
-(stsCoffeeTreeComposed1, prunedTransitions1) = sequentiallyAtPruned (interpretSTS stsCoffeeTree (stsExampleInitAssignWith 1)) [3,4,5] stsCoffeeTree
+(stsCoffeeTreeComposed1, prunedTransitions1) = sequentiallyAtPruned (interpretSTSFree stsCoffeeTree (stsExampleInitAssignWith 1)) [3,4,5] stsCoffeeTree
 
 getSTSIntrpStateEither :: Either Integer Integer -> Integer -> FreeLattice (IntrpState (Either Integer Integer))
 getSTSIntrpStateEither loc val = ordReturn $ IntrpState loc $ Valuation $ DMap.singleton (Variable "x" IntType) (Constant val)
@@ -1422,9 +1421,9 @@ stsPruningSuffix =
     * 10:    kept and merged, a reachable merge location
     * 0:     kept, 4, 7 and 10 after it are kept
 -}
-stsPruningTreeComposed :: STSIntrp FreeLattice (Either Integer Integer) (IOAct String String)
+stsPruningTreeComposed :: IOSTSIntrpFree (Either Integer Integer) String String
 prunedPruningTree :: [Pruned Integer Integer (IOSymInteract String String)]
-(stsPruningTreeComposed, prunedPruningTree) = sequentiallyAtPruned (interpretSTS stsPruningTree stsExampleInitAssign) [3, 6, 9, 10] stsPruningSuffix
+(stsPruningTreeComposed, prunedPruningTree) = sequentiallyAtPruned (interpretSTSFree stsPruningTree stsExampleInitAssign) [3, 6, 9, 10] stsPruningSuffix
 
 testSeqCompPrunedRules :: Test
 testSeqCompPrunedRules = TestCase $ do
@@ -1549,7 +1548,7 @@ testSeqComposedAtSTS = TestCase $ do
 -}
 testSequentiallyAtNonSinkLocation :: Test
 testSequentiallyAtNonSinkLocation = TestCase $ do
-    let intrpr0 = interpretSTS (sequentiallyAt stsPrelude [0] stsExampleFL) stsExampleInitAssign
+    let intrpr0 = interpretSTSFree (sequentiallyAt stsPrelude [0] stsExampleFL) stsExampleInitAssign
     assertEqual "\ninitial state " (getSTSIntrpStateEither (Left 0) 0) (stateConf intrpr0)
     intrp1 <- assertAfter "after error, stsPrelude's own transition at location 0 still works: " intrpr0 (GateValue (Out "error") []) (getSTSIntrpStateEither (Left 0) 0)
     intrp2 <- assertAfter "after water 7, entering stsExample directly from location 0: " intrp1 (GateValue (In "water") [int 7]) (getSTSIntrpStateEither (Right 1) 7)
@@ -1602,7 +1601,7 @@ stsGuardedB =
 -}
 testSequentiallyAtSameAction :: Test
 testSequentiallyAtSameAction = TestCase $ do
-    let intrpr0 = interpretSTS (sequentiallyAt stsGuardedA [0] stsGuardedB) stsExampleInitAssign
+    let intrpr0 = interpretSTSFree (sequentiallyAt stsGuardedA [0] stsGuardedB) stsExampleInitAssign
     assertEqual "\ninitial state " (getSTSIntrpStateEither (Left 0) 0) (stateConf intrpr0)
     _ <- assertAfter "after step 4, only A's guard holds: " intrpr0 (GateValue (In "step") [int 4]) (getSTSIntrpStateEither (Left 1) 0)
     _ <- assertAfter "after step 1, only B's guard holds: " intrpr0 (GateValue (In "step") [int 1]) (getSTSIntrpStateEither (Right 1) 0)
@@ -1614,16 +1613,16 @@ testSequentiallyAtSameAction = TestCase $ do
     _ <- assertAfter "after outB: " intrp3 (GateValue (Out "outB") []) forbidden -- only allowed by one of the automata
     return ()
 
-stsSelfSeqComposed :: STSIntrp FreeLattice Integer (IOAct String String)
-stsSelfSeqComposed = interpretSTS (stsPrelude |>> stsPrelude) stsExampleInitAssign
+stsSelfSeqComposed :: IOSTSIntrpFree Integer String String
+stsSelfSeqComposed = interpretSTSFree (stsPrelude |>> stsPrelude) stsExampleInitAssign
 
 -- Equivalent to |>> as both 1 and 2 are sink locations.
-stsSelfSeqComposedAt :: STSIntrp FreeLattice Integer (IOAct String String)
-stsSelfSeqComposedAt = interpretSTS (selfSequentiallyAt stsPrelude [1,2] stsPrelude) stsExampleInitAssign
+stsSelfSeqComposedAt :: IOSTSIntrpFree Integer String String
+stsSelfSeqComposedAt = interpretSTSFree (selfSequentiallyAt stsPrelude [1,2] stsPrelude) stsExampleInitAssign
 
 -- Only one of the sink locations are selected
-stsSelfSeqComposedAtOne :: STSIntrp FreeLattice Integer (IOAct String String)
-stsSelfSeqComposedAtOne = interpretSTS (selfSequentiallyAt stsPrelude [1] stsPrelude) stsExampleInitAssign
+stsSelfSeqComposedAtOne :: IOSTSIntrpFree Integer String String
+stsSelfSeqComposedAtOne = interpretSTSFree (selfSequentiallyAt stsPrelude [1] stsPrelude) stsExampleInitAssign
 
 testSelfSeqComposed :: Test
 testSelfSeqComposed = TestCase $ do
@@ -1682,11 +1681,11 @@ transitions:
 -- Conjunction/disjunction helpers
 -----------------------------------
 
-stsConjGuarded :: STSIntrp FreeLattice (Either Integer Integer) (IOAct String String)
-stsConjGuarded = interpretSTS (stsGuardedA //\\ stsGuardedB) stsExampleInitAssign
+stsConjGuarded :: IOSTSIntrpFree (Either Integer Integer) String String
+stsConjGuarded = interpretSTSFree (stsGuardedA //\\ stsGuardedB) stsExampleInitAssign
 
-stsDisjGuarded :: STSIntrp FreeLattice (Either Integer Integer) (IOAct String String)
-stsDisjGuarded = interpretSTS (stsGuardedA \\// stsGuardedB) stsExampleInitAssign
+stsDisjGuarded :: IOSTSIntrpFree (Either Integer Integer) String String
+stsDisjGuarded = interpretSTSFree (stsGuardedA \\// stsGuardedB) stsExampleInitAssign
 
 testConjunctionGuardedSTS :: Test
 testConjunctionGuardedSTS = TestCase $ do
@@ -1756,11 +1755,11 @@ stsGuardedC =
 getSTSIntrpStateLabeled :: String -> Integer -> Integer -> FreeLattice (IntrpState (String, Integer))
 getSTSIntrpStateLabeled k loc val = ordReturn $ IntrpState (k, loc) $ Valuation $ DMap.singleton (Variable "x" IntType) (Constant val)
 
-stsConjGuardedAll :: STSIntrp FreeLattice (String, Integer) (IOAct String String)
-stsConjGuardedAll = interpretSTS (conjunctionAll [("A", stsGuardedA), ("B", stsGuardedB), ("C", stsGuardedC)]) stsExampleInitAssign
+stsConjGuardedAll :: IOSTSIntrpFree (String, Integer) String String
+stsConjGuardedAll = interpretSTSFree (conjunctionAll [("A", stsGuardedA), ("B", stsGuardedB), ("C", stsGuardedC)]) stsExampleInitAssign
 
-stsDisjGuardedAll :: STSIntrp FreeLattice (String, Integer) (IOAct String String)
-stsDisjGuardedAll = interpretSTS (disjunctionAll [("A", stsGuardedA), ("B", stsGuardedB), ("C", stsGuardedC)]) stsExampleInitAssign
+stsDisjGuardedAll :: IOSTSIntrpFree (String, Integer) String String
+stsDisjGuardedAll = interpretSTSFree (disjunctionAll [("A", stsGuardedA), ("B", stsGuardedB), ("C", stsGuardedC)]) stsExampleInitAssign
 
 testConjunctionAllGuardedSTS :: Test
 testConjunctionAllGuardedSTS = TestCase $ do
@@ -1837,15 +1836,15 @@ stsTriangle1 =
             _ -> Map.empty
     in automaton initConf (Set.fromList [outA, outB, outC]) switches
 
-stsDisjTri :: STSIntrp FreeLattice (Either Integer Integer) (IOAct String String)
-stsDisjTri = interpretSTS (stsTriangle0 \\// stsTriangle1) stsExampleInitAssign
+stsDisjTri :: IOSTSIntrpFree (Either Integer Integer) String String
+stsDisjTri = interpretSTSFree (stsTriangle0 \\// stsTriangle1) stsExampleInitAssign
 
-stsDisjAllTri :: STSIntrp FreeLattice (String, Integer) (IOAct String String)
-stsDisjAllTri = interpretSTS (disjunctionAll [("tri0", stsTriangle0), ("tri1", stsTriangle1)]) stsExampleInitAssign
+stsDisjAllTri :: IOSTSIntrpFree (String, Integer) String String
+stsDisjAllTri = interpretSTSFree (disjunctionAll [("tri0", stsTriangle0), ("tri1", stsTriangle1)]) stsExampleInitAssign
 
 testPrintTriDisj :: Test
 testPrintTriDisj = TestCase $ do
-    let model = (interpretSTS stsTriangle0 stsExampleInitAssign)
+    let model = interpretSTSFree stsTriangle0 stsExampleInitAssign
     assertBool failureMessageDA (expectedDA == actualDA)
     assertBool failureMessageD (expectedD == actualD)
         where
@@ -1952,8 +1951,8 @@ stsPrependChecks =
 stsPrependChecksDisj :: IOSTS FreeLattice (CheckLoc Integer (IOSymInteract String String)) String String
 stsPrependChecksDisj = prependOutputChecks (\/) ("check_" ++) stsPrependChecks
 
-stsPrependChecksDisjIntrpr :: STSIntrp FreeLattice (CheckLoc Integer (IOSymInteract String String)) (IOAct String String)
-stsPrependChecksDisjIntrpr = interpretSTS stsPrependChecksDisj stsExampleInitAssign
+stsPrependChecksDisjIntrpr :: IOSTSIntrpFree (CheckLoc Integer (IOSymInteract String String)) String String
+stsPrependChecksDisjIntrpr = interpretSTSFree stsPrependChecksDisj stsExampleInitAssign
 
 getStableOrPendingState :: CheckLoc Integer (IOSymInteract String String) -> Integer -> FreeLattice (IntrpState (CheckLoc Integer (IOSymInteract String String)))
 getStableOrPendingState loc val = ordReturn $ IntrpState loc $ Valuation $ DMap.singleton (Variable "x" IntType) (Constant val)
@@ -2049,8 +2048,8 @@ testPrependOutputChecksDisj = TestCase $ do
 stsPrependChecksConj :: IOSTS FreeLattice (CheckLoc Integer (IOSymInteract String String)) String String
 stsPrependChecksConj = prependOutputChecks (/\) ("check_" ++) stsPrependChecks
 
-stsPrependChecksConjIntrpr :: STSIntrp FreeLattice (CheckLoc Integer (IOSymInteract String String)) (IOAct String String)
-stsPrependChecksConjIntrpr = interpretSTS stsPrependChecksConj stsExampleInitAssign
+stsPrependChecksConjIntrpr :: IOSTSIntrpFree (CheckLoc Integer (IOSymInteract String String)) String String
+stsPrependChecksConjIntrpr = interpretSTSFree stsPrependChecksConj stsExampleInitAssign
 
 testPrintPrependOutputChecksConj :: Test
 testPrintPrependOutputChecksConj = TestCase $ assertBool failureMessage (expected == actual)
@@ -2165,7 +2164,7 @@ coverimp = pureMealyAdapter (const (const ())) (\() (GateValue i _) -> [GateValu
 
 testCoverageCheckerIsExhaustive :: Test
 testCoverageCheckerIsExhaustive = TestCase $ do
-  let intrpr = interpretSTS stscovered $ Valuation mempty
+  let intrpr = interpretSTSFree stscovered $ Valuation mempty
   tester <- randomCoveringTestSelector intrpr Nothing 10
   imp1 <- coverimp
   (v1, incompleteTrace) <- runTester intrpr (tester `untilCondition` stopAfterSteps 7 `observingOnly` traceObserver) imp1

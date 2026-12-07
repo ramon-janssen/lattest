@@ -276,12 +276,12 @@ class (StateSemantics loc (Q it loc), BoundedMonad (M it), tdest ~ Tdest it) => 
     -}
     move :: Q it loc -> Act it i o -> Maybe (T it i o, Tdest it) -> loc -> M it (Q it loc)
 
-type After it loc i o = (StepSemantics it loc i o (Tdest it), TransitionSemantics loc (Q it loc) (T it i o) (Tdest it) (Act it i o), Ord (T it i o))
+type After it loc i o = (Intrpr it, StepSemantics it loc i o (Tdest it), TransitionSemantics loc (Q it loc) (T it i o) (Tdest it) (Act it i o), Ord (T it i o))
 
 {- |
     Take a step for the given action, according to the step semantics to move from one state configuration to another. May throw an AutomatonException.
 -}
-after :: forall it loc i o. (After it loc i o, Intrpr it)
+after :: forall it loc i o. (After it loc i o)
       => AutIntrpr it loc i o -> Act it i o -> AutIntrpr it loc i o
 after aut act = runIdentity $ afterInternal takeTransitionId fmapId aut act
     where

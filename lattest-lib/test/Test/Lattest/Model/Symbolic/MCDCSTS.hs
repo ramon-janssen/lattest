@@ -15,7 +15,7 @@ import Data.Some (Some (..))
 import qualified Control.Exception as Exception
 import qualified Text.RawString.QQ as QQ
 import Lattest.Model.Automaton(automaton, stsTLoc, prettyPrintIntrp)
-import Lattest.Model.StandardAutomata(interpretSTS, IOSTS)
+import Lattest.Model.StandardAutomata(interpretSTS, IOSTS, interpretSTSFree)
 import Lattest.Model.Alphabet(IOAct(..), SymInteract(..), GateValue(..))
 import Lattest.Model.BoundedMonad((/\), underspecified, FreeLattice, atom)
 import Lattest.Model.Symbolic.Expr
@@ -63,13 +63,13 @@ testCompleteMCDC = TestCase $ do
         sts = stsExampleMCDC [p .|| q, sNot p .&& sNot q]
         water vals = GateValue (In "water") (map int vals)
     completedSTS <- completeMCDC sts ["water"]
-    let completed = interpretSTS completedSTS stsExampleInitAssign
+    let completed = interpretSTSFree completedSTS stsExampleInitAssign
     _ <- assertAfter "after water 2 0: " completed (water [2, 0]) (getSTSIntrpState2 1 0)
     _ <- assertAfter "after water 0 2: " completed (water [0, 2]) (getSTSIntrpState2 1 0)
     _ <- assertAfter "after water 0 0: " completed (water [0, 0]) (getSTSIntrpState2 2 0)
     _ <- assertAfter "after water 2 2: " completed (water [2, 2]) underspecified -- not an MC/DC row of p || q
     nonCompletedSTS <- completeMCDC sts [] -- gate not listed, so not completed
-    let nonCompleted = interpretSTS nonCompletedSTS stsExampleInitAssign
+    let nonCompleted = interpretSTSFree nonCompletedSTS stsExampleInitAssign
     _ <- assertAfter "nonCompleted after water 2 2: " nonCompleted (water [2, 2]) (getSTSIntrpState2 1 0)
     return ()
 
@@ -80,7 +80,7 @@ testCompleteMCDCConjunction = TestCase $ do
         sts = stsExampleMCDC [p .&& q, sNot p .|| sNot q] -- the second switch covers both false rows of p && q
         water vals = GateValue (In "water") (map int vals)
     completedSTS <- completeMCDC sts ["water"]
-    let completed = interpretSTS completedSTS stsExampleInitAssign
+    let completed = interpretSTSFree completedSTS stsExampleInitAssign
     _ <- assertAfter "after water 2 2: " completed (water [2, 2]) (getSTSIntrpState2 1 0)
     _ <- assertAfter "after water 0 2: " completed (water [0, 2]) (getSTSIntrpState2 2 0)
     _ <- assertAfter "after water 2 0: " completed (water [2, 0]) (getSTSIntrpState2 2 0)
@@ -98,7 +98,7 @@ testCompleteMCDCDependentAtoms = TestCase $ do
         sts = stsExampleMCDC [guardAnd, guardNand]
         water vals = GateValue (In "water") (map int vals)
     completedSTS <- completeMCDC sts ["water"]
-    let completed = interpretSTS completedSTS stsExampleInitAssign
+    let completed = interpretSTSFree completedSTS stsExampleInitAssign
     _ <- assertAfter "after water 11 0: " completed (water [11, 0]) (getSTSIntrpState2 1 0)
     _ <- assertAfter "after water 7 0: " completed (water [7, 0]) (getSTSIntrpState2 2 0)
     _ <- assertAfter "after water 0 0: " completed (water [0, 0]) underspecified -- not an MC/DC row of not p5 || not p10
@@ -112,7 +112,7 @@ testCompleteMCDCExclusiveAtoms = TestCase $ do
         sts = stsExampleMCDC [p .== 1 .|| p .< 0 .|| p .> 5, sNot (p .== 1) .&& p .>= 0 .&& p .<= 5]
         water vals = GateValue (In "water") (map int vals)
     completedSTS <- completeMCDC sts ["water"]
-    let completed = interpretSTS completedSTS stsExampleInitAssign
+    let completed = interpretSTSFree completedSTS stsExampleInitAssign
     _ <- assertAfter "after water 1 0: " completed (water [1, 0]) (getSTSIntrpState2 1 0) -- only p == 1 holds
     _ <- assertAfter "after water -1 0: " completed (water [-1, 0]) (getSTSIntrpState2 1 0) -- only p < 0 holds
     _ <- assertAfter "after water 6 0: " completed (water [6, 0]) (getSTSIntrpState2 1 0) -- only p > 5 holds
@@ -139,12 +139,12 @@ testCompleteMCDCTuple :: Test
 testCompleteMCDCTuple = TestCase $ do
     let water a b = GateValue (In "water") [Some $ Constant (a :: Integer, b :: Integer)]
     completedSTS <- completeMCDC stsExampleMCDC2 ["water"]
-    let completed = interpretSTS completedSTS emptyValuation
+    let completed = interpretSTSFree completedSTS emptyValuation
     _ <- assertAfter "after water (1,5): " completed (water 1 5) (atLoc 1) -- only snd > 2 holds
     _ <- assertAfter "after water (1,-1): " completed (water 1 (-1)) (atLoc 1) -- only snd < 0 holds
     _ <- assertAfter "after water (0,1): " completed (water 0 1) (atLoc 1) -- only fst == 0 holds
     _ <- assertAfter "after water (0,5): " completed (water 0 5) underspecified -- two conditions hold, not an MC/DC row
-    _ <- assertAfter "nonCompleted after water (0,5): " (interpretSTS stsExampleMCDC2 emptyValuation) (water 0 5) (atLoc 1)
+    _ <- assertAfter "nonCompleted after water (0,5): " (interpretSTSFree stsExampleMCDC2 emptyValuation) (water 0 5) (atLoc 1)
     let actual = "\n" ++ prettyPrintIntrp completed ++ "\n" -- newlines before and after to match those of the "expected" below.
     assertBool ("print of completed STS does not match, expected:" ++ expected ++ "but received:" ++ actual) (expected == actual)
     where
@@ -169,7 +169,7 @@ assertMCDCLists :: IOSTS FreeLattice Integer String String -> [([(Integer, Integ
 assertMCDCLists completedSTS expectations = do
     let water pairs = GateValue (In "water") [Some $ Constant @[(Integer, Integer)] pairs]
         expected = maybe underspecified atLoc
-        completed = interpretSTS completedSTS emptyValuation
+        completed = interpretSTSFree completedSTS emptyValuation
     sequence_ [assertAfter ("after water " ++ show pairs ++ ": ") completed (water pairs) (expected loc) | (pairs, loc) <- expectations]
 
 
@@ -336,7 +336,7 @@ testCompleteMCDCConfiguration = TestCase $ do
             _ -> Map.empty
         waterVals vals = GateValue (In "water") (map int vals)
     completedSTS <- completeMCDC (sts (p .&& q) (sNot p .|| sNot q)) ["water"]
-    let completed = interpretSTS completedSTS stsExampleInitAssign
+    let completed = interpretSTSFree completedSTS stsExampleInitAssign
     _ <- assertAfter "after water 2 2: " completed (waterVals [2, 2]) (getSTSIntrpState2 2 0)
     _ <- assertAfter "after water 0 2: " completed (waterVals [0, 2]) (getSTSIntrpState2 3 0)
     _ <- assertAfter "after water 0 0: " completed (waterVals [0, 0]) underspecified -- not an MC/DC row of p && q
@@ -344,7 +344,7 @@ testCompleteMCDCConfiguration = TestCase $ do
     _ <- completeMCDC (sts (p .&& q) (sNot p .|| sNot q .|| sVar pvar .> 5)) ["water"]
     -- the other location covers only one of the two false rows: a warning, and p && not q is underspecified
     uncoveredSTS <- completeMCDC (sts (p .&& q) (sNot p)) ["water"]
-    let uncovered = interpretSTS uncoveredSTS stsExampleInitAssign
+    let uncovered = interpretSTSFree uncoveredSTS stsExampleInitAssign
     _ <- assertAfter "uncovered after water 2 0: " uncovered (waterVals [2, 0]) underspecified
     return ()
 
@@ -356,12 +356,12 @@ testCompleteMCDCLocationVariable = TestCase $ do
         q = sVar qvar .> 1
         water vals = GateValue (In "water") (map int vals)
     completedSTS <- completeMCDC (stsExampleMCDC [px .&& q, sNot px .|| sNot q]) ["water"]
-    let completedX0 = interpretSTS completedSTS stsExampleInitAssign -- x == 0
+    let completedX0 = interpretSTSFree completedSTS stsExampleInitAssign -- x == 0
     _ <- assertAfter "x = 0, after water 1 2: " completedX0 (water [1, 2]) (getSTSIntrpState2 1 0)
     _ <- assertAfter "x = 0, after water 0 2: " completedX0 (water [0, 2]) (getSTSIntrpState2 2 0)
     _ <- assertAfter "x = 0, after water 1 0: " completedX0 (water [1, 0]) (getSTSIntrpState2 2 0)
     _ <- assertAfter "x = 0, after water 0 0: " completedX0 (water [0, 0]) underspecified -- not an MC/DC row of px && q
-    let completedX1 = interpretSTS completedSTS (stsExampleInitAssignWith 1) -- x == 1
+    let completedX1 = interpretSTSFree completedSTS (stsExampleInitAssignWith 1) -- x == 1
     _ <- assertAfter "x = 1, after water 2 2: " completedX1 (water [2, 2]) (getSTSIntrpState2 1 1)
     _ <- assertAfter "x = 1, after water 1 2: " completedX1 (water [1, 2]) (getSTSIntrpState2 2 1) -- p > x no longer holds
     _ <- assertAfter "x = 1, after water 1 0: " completedX1 (water [1, 0]) underspecified

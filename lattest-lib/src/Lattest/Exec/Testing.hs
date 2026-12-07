@@ -212,7 +212,7 @@ class Intrpr it => RunTester it where
 {- |
     runTester specialized to LTS models, and without running the sanity checks.
 -}
-runLTSTester :: (After it loc i o, TestChoice i' (Act it i o), Tdest it ~ (), Intrpr it) =>
+runLTSTester :: (After it loc i o, TestChoice i' (Act it i o), Tdest it ~ ()) =>
     AutIntrpr it loc i o -> TestController it loc i o state i' r -> Adapter (Act it i o) i' -> IO (Verdict, r)
 runLTSTester spec testSelection = runExperiment (makeTester spec testSelection)
 
