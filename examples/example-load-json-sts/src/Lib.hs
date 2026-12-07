@@ -17,7 +17,7 @@ run = do
         Left  err -> error $ "failed to parse STS JSON: " ++ err
         Right r   -> return r
 
-    let model = interpretSTSQuiescent sts initVal
+    let model = interpretSTSQuiescentFree sts initVal
 
     putStrLn "starting SMT solver..."
 

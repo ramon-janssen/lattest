@@ -1,3 +1,5 @@
+{-# LANGUAGE FlexibleContexts #-}
+{-# LANGUAGE TypeOperators #-}
 module Test.Lattest.Exec.Testing (
 testTraceHappy,
 testTraceFailsAtLastOutput,
@@ -12,13 +14,13 @@ where
 import Test.HUnit hiding (Path, path)
 
 import Lattest.Exec.Testing(TestController(..), Verdict(..), runTester, Verdict(Pass))
-import Lattest.Model.Automaton(AutSyntax, automaton)
+import Lattest.Model.Automaton(AutSyntax, automaton, Intrpr (..))
 import Lattest.Model.Alphabet(IOAct(..), IOSuspAct, Suspended(..), SuspendedIF)
 import Lattest.Model.BoundedMonad
 import qualified Data.Map as Map (Map, insert, fromList)
 import Data.Maybe (fromJust)
 import Lattest.Adapter.StandardAdapters(Adapter,pureMealyAdapter, pureAdapter)
-import System.Random(StdGen, mkStdGen)
+import System.Random(mkStdGen)
 import Lattest.Model.StandardAutomata(interpretQuiescentConcrete, interpretQuiescentInputAttemptConcrete, detConcTransFromRel)
 import Lattest.Exec.StandardTestControllers
 
@@ -76,7 +78,7 @@ testTraceFailsWithQuiescence = TestCase $ do
     assertEqual "testTraceFailsWithQuiescence should fail" Fail verdict
     assertEqual "testTraceFailsWithQuiescence should be incomplete" True finished
 
-ioTraceTestController :: (Eq i, Eq o) => [IOAct i o] -> TestController m loc q t tdest (IOSuspAct i o) [Either (Maybe i) (IOSuspAct i o)] (Maybe i) Bool
+ioTraceTestController :: (Eq i, Eq o, Act it i o ~ IOSuspAct i o) => [IOAct i o] -> TestController it loc i o [Either (Maybe i) (IOSuspAct i o)] (Maybe i) Bool
 ioTraceTestController ioActs = traceTestController $ toCommandsAndActs ioActs
     where
     toCommandsAndActs [] = []
@@ -84,7 +86,7 @@ ioTraceTestController ioActs = traceTestController $ toCommandsAndActs ioActs
     toCommandsAndActs (Out o:rest) = Right (Out $ OutSusp o) : toCommandsAndActs rest
 
 -- a hardcoded test controller just follows the input commands and observations in the given list. Returns whether it finish the list
-traceTestController :: (Eq act) => [Either (Maybe i) act] -> TestController m loc q t tdest act [Either (Maybe i) act] (Maybe i) Bool
+traceTestController :: (Eq (Act it i o)) => [Either (Maybe i) (Act it i o)] -> TestController it loc i o [Either (Maybe i) (Act it i o)] (Maybe i) Bool
 traceTestController steps = TestController {
     -- testControllerState :: (TestChoice i act) => [Either i act]
     testControllerState = steps,
@@ -133,7 +135,7 @@ traceAdapter = pureMealyAdapter traceTrans traceOutput
     traceOutput (In _:_) Nothing = [Out Quiescence] -- the adapter is waiting for an input but doesn't receive one, so show a timeout.
     traceOutput (Out os:_) _ = [Out $ OutSusp os] -- potential race condition between the (Just i) and the output. Let the adapter win to pester the tester
 
-testSelector :: TestController Det StateFDet StateFDet (IOAct IF OF) () (SuspendedIF IF OF) ((((StdGen, Int), [SuspendedIF IF OF]), Maybe (Det StateFDet)), Maybe (Det StateFDet)) (Maybe IF) (([SuspendedIF IF OF], Maybe (Det StateFDet)), Maybe (Det StateFDet))
+-- testSelector :: TestController Det StateFDet StateFDet (IOAct IF OF) () (SuspendedIF IF OF) ((((StdGen, Int), [SuspendedIF IF OF]), Maybe (Det StateFDet)), Maybe (Det StateFDet)) (Maybe IF) (([SuspendedIF IF OF], Maybe (Det StateFDet)), Maybe (Det StateFDet))
 testSelector = randomTestSelectorFromSeed 456 `untilCondition` stopAfterSteps 50
                 `observingOnly` traceObserver `andObserving` stateObserver `andObserving` inconclusiveStateObserver
 

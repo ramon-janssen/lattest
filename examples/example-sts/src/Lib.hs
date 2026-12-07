@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 module Lib
     ( run
     ) where
@@ -6,24 +7,17 @@ import qualified Lattest.Model.Automaton as Aut
 import qualified Lattest.Model.Alphabet as Alph
 import           Lattest.Model.Alphabet(IOAct(In, Out))
 import           Lattest.Model.Symbolic.Expr
-import           Lattest.Model.Symbolic.SolveSTS
-import qualified Lattest.SMT as SMT
 import qualified Data.Set as Set
 import Lattest.Adapter.StandardAdapters
 import Lattest.Exec.StandardTestControllers
-import Lattest.Exec.Testing(TestController(..), Verdict(..), runSTSTester, Verdict(Pass))
-import Lattest.Model.Alphabet(IOAct(In, Out))
+import Lattest.Exec.Testing(runSTSTester)
 import Lattest.Model.BoundedMonad(Det)
 import Lattest.Model.StandardAutomata
-import Lattest.Model.Symbolic.Expr
 import Lattest.SMT
 import qualified Data.Dependent.Map as DMap
 import qualified Data.Map as Map
-import qualified Data.Maybe as Maybe
-import qualified Data.Set as Set
-import qualified Lattest.Model.Alphabet as Alph
-import qualified Lattest.Model.Automaton as Aut
 
+pvar, xvar :: Variable Double
 pvar = Variable "p" FloatType
 xvar = Variable "x" FloatType
 
@@ -39,17 +33,19 @@ stsExample =
         okGuard = x .== p
         coffeeGuard = x .>= 15
         initConf = return 0
-        switches = \q -> case q of
-            0 -> Map.fromList [(water, pure (Aut.stsTLoc waterGuard waterAssign, 1)),
-                                (coffee, pure (Aut.stsTLoc coffeeGuard noAssignment, 2))]
-            1 -> Map.fromList [(ok, pure (Aut.stsTLoc okGuard noAssignment, 0))]
-            2 -> Map.empty
+        switches = \case
+          0 -> Map.fromList [(water, pure (Aut.stsTLoc waterGuard waterAssign, 1)),
+                              (coffee, pure (Aut.stsTLoc coffeeGuard noAssignment, 2))]
+          1 -> Map.fromList [(ok, pure (Aut.stsTLoc okGuard noAssignment, 0))]
+          2 -> Map.empty
+          _ -> error "unreachable"
     in automaton initConf (Set.fromList [water,ok,coffee]) switches
 
+stsExampleInitAssign :: Valuation
 stsExampleInitAssign = Valuation $ DMap.singleton xvar (Constant 0)
 
+model :: SuspSTSIntrpDet Double String String
 model = interpretSTSQuiescent stsExample stsExampleInitAssign
-model' = interpretSTS stsExample stsExampleInitAssign
 
 run :: IO ()
 run = do
@@ -65,8 +61,11 @@ run = do
         probabilityOfWaitForOutput = 0.0
         randomSeed = 456
         extraSolutions = 10
-        testSelector = randomDataOrWaitForOutputTestSelectorFromSeed extraSolutions randomSeed probabilityOfWaitForOutput `untilCondition` stopAfterSteps nrSteps
-                        `observingOnly` traceObserver `andObserving` stateObserver `andObserving` inconclusiveStateObserver
+        testSelector = randomDataOrWaitForOutputTestSelectorFromSeed extraSolutions randomSeed probabilityOfWaitForOutput
+                        `untilCondition` stopAfterSteps nrSteps
+                        `observingOnly` traceObserver
+                        `andObserving` stateObserver
+                        `andObserving` inconclusiveStateObserver
     (verdict, (observed, maybeMq)) <- runSTSTester model testSelector adap
 
     putStrLn $ "verdict: " ++ show verdict

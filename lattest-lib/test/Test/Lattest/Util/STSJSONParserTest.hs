@@ -20,7 +20,7 @@ import qualified Text.RawString.QQ as QQ
 import Test.HUnit
 import Lattest.Model.Alphabet(IOAct(..), SymInteract(..))
 import Lattest.Model.Automaton(alphabet, prettyPrintIntrp)
-import Lattest.Model.StandardAutomata(interpretSTS)
+import Lattest.Model.StandardAutomata(interpretSTSFree)
 import Lattest.Model.Symbolic.Expr(Type(..), Variable(..), Valuation(..), Constant(..))
 import Lattest.Util.STSJSONParser(stsFromJSONFile)
 import qualified Data.Dependent.Map as DMap
@@ -69,7 +69,7 @@ testSTSJSONParserNominal = TestCase $ do
                 (alphabet sts)
             assertBool failureMessage (expected == actual)
                 where
-                intrpsts = interpretSTS sts valuation
+                intrpsts = interpretSTSFree sts valuation
                 actual   = "\n" ++ prettyPrintIntrp intrpsts ++ "\n"
                 failureMessage = "print of STS does not match, expected:" ++ expected ++ "but received:" ++ actual
                 expected = [QQ.r|
@@ -118,7 +118,7 @@ testSTSJSONParserNominalFloat = TestCase $ do
                 (alphabet sts)
             assertBool failureMessage (expected == actual)
                 where
-                intrpsts = interpretSTS sts valuation
+                intrpsts = interpretSTSFree sts valuation
                 actual   = "\n" ++ prettyPrintIntrp intrpsts ++ "\n"
                 failureMessage = "print of STS does not match, expected:" ++ expected ++ "but received:" ++ actual
                 expected = [QQ.r|

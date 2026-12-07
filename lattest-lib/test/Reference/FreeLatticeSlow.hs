@@ -2,8 +2,11 @@
 {-# LANGUAGE GeneralizedNewtypeDeriving #-}
 {-# LANGUAGE DeriveFunctor #-}
 {-# LANGUAGE DeriveFoldable #-}
+{-# LANGUAGE TypeFamilies #-}
+{-# LANGUAGE FlexibleContexts #-}
+{-# LANGUAGE TypeOperators #-}
 module Reference.FreeLatticeSlow (
-FreeLatticeSlow(..),
+FreeLatticeSlow(..), IOSTSIntrpFreeSlow, interpretSTSFreeSlow, interpretSTSQuiescentInputAttemptFreeSlow,
 )
 
 where
@@ -17,6 +20,10 @@ import Algebra.Lattice(Lattice)
 import qualified Algebra.Lattice as L ((/\), (\/))
 import Control.Monad(ap)
 import Lattest.Model.BoundedMonad (BoundedConfiguration (..), JoinSemiLattice (..), MeetSemiLattice (..), BooleanConfiguration (..))
+import Lattest.Model.Automaton (AutIntrpr, IntrpState (..), STStdest, Intrpr(..), Valuation, interpret, sanityCheckSTS, PropagatesShowAndOrd)
+import Lattest.Model.Alphabet (IOSymInteract, IOGateValue, IOAct, SuspendedIFGateValue)
+import Lattest.Exec.Testing (RunTester(..), runSTSTester)
+import Lattest.Model.StandardAutomata (STS, IOSTS)
 
 
 {-|
@@ -89,4 +96,41 @@ instance Traversable FreeLatticeSlow where
   sequenceA (FreeLatticeSlow Bottom)       = pure $ FreeLatticeSlow Bottom
   sequenceA (FreeLatticeSlow Top)          = pure $ FreeLatticeSlow Top
   sequenceA (FreeLatticeSlow (Levitate a)) = FreeLatticeSlow . Levitate <$> sequenceA a
+
+instance PropagatesShowAndOrd FreeLatticeSlow
+
+data STSFreeSlow
+type IOSTSIntrpFreeSlow loc i o = AutIntrpr STSFreeSlow loc i o
+instance Intrpr STSFreeSlow where
+  type Q STSFreeSlow loc = IntrpState loc
+  type T STSFreeSlow  i o = IOSymInteract i o
+  type Act STSFreeSlow i o = IOGateValue i o
+  type Tdest STSFreeSlow = STStdest
+  type M STSFreeSlow = FreeLatticeSlow
+
+instance RunTester STSFreeSlow where
+  runTester intrpr
+    | not (sanityCheckSTS intrpr) = error "check failed"
+    | otherwise = runSTSTester intrpr
+
+interpretSTSFreeSlow :: (Ord loc, g ~ IOAct i o) => STS FreeLatticeSlow loc g -> Valuation -> IOSTSIntrpFreeSlow loc i o
+interpretSTSFreeSlow sts initialValuation = interpret sts (`IntrpState` initialValuation)
+
+data STSSuspIFFreeSlow
+type SuspInputAttemptSTSIntrpFreeSlow loc i o = AutIntrpr STSSuspIFFreeSlow loc i o
+instance Intrpr STSSuspIFFreeSlow where
+  type Q STSSuspIFFreeSlow loc = IntrpState loc
+  type T STSSuspIFFreeSlow  i o = IOSymInteract i o
+  type Act STSSuspIFFreeSlow i o = SuspendedIFGateValue i o
+  type Tdest STSSuspIFFreeSlow = STStdest
+  type M STSSuspIFFreeSlow = FreeLatticeSlow
+
+instance RunTester STSSuspIFFreeSlow where
+  runTester intrpr
+    | not (sanityCheckSTS intrpr) = error "check failed"
+    | otherwise = runSTSTester intrpr
+
+
+interpretSTSQuiescentInputAttemptFreeSlow :: (Ord loc) => IOSTS FreeLatticeSlow loc i o -> Valuation -> SuspInputAttemptSTSIntrpFreeSlow loc i o
+interpretSTSQuiescentInputAttemptFreeSlow sts initialValuation = interpret sts (`IntrpState` initialValuation)
 
