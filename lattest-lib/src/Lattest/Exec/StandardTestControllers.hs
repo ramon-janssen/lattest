@@ -425,7 +425,7 @@ stateObserver = observer Nothing (\_ aut _ _ -> return $ Just (stateConf aut)) r
 {- |
     Transform a controller to return its final internal state.
 -}
-observeControllerState :: TestController it loc i o state i r -> TestController it loc i o state i state
+observeControllerState :: TestController it loc i o state i' r -> TestController it loc i o state i' state
 observeControllerState tc = TestController
   { testControllerState = testControllerState tc
   , selectTest = \st intrpr mq -> fmap (const st) <$> selectTest tc st intrpr mq
