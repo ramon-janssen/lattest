@@ -38,7 +38,7 @@ run = do
     -- Compose all parsed STSs
     let checked  = [ (sid, prependOutputChecks (\/) ("check_" ++) sts) | (sid, sts, _, _,_, _, _) <- stss ]
         conjunctedSTS = conjunctionAll checked
-        conjunctModel = interpretSTS conjunctedSTS initVal
+        conjunctModel = interpretSTSFree conjunctedSTS initVal
         (seqSelfComposed, discardedTransit) = selfSequentiallyPruned (getVariables initVal) conjunctedSTS
         (seqComposed, discardedTrans2) = conjunctModel `sequentiallyPruned` seqSelfComposed
         initVal  = case stss of
