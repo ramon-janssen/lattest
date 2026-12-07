@@ -8,7 +8,6 @@ import      Lattest.Model.Symbolic.SolveSTS (offlineTests)
 import      Lattest.Util.ReportUtils (appendTestTrace)
 import      Lattest.Model.Symbolic.Expr (getVariables)
 import      Lattest.Model.Symbolic.MCDCSTS (SplitMode(..), completeMCDCReportWith, prettyMCDCReport)
-import      Lattest.Model.Alphabet (IOAct(..), SymInteract(..))
 import      Lattest.Exec.StandardTestControllers
 import      Lattest.Exec.StandardTestControllers.CompleteTestSuite (slowRandomInputCoverer, allSwitches, isInputSwitch, switchesTaken, observeInputCoverage, mergeInputCoverage, prettyPrintInputCoverage)
 import      Lattest.Util.STSJSONParser (stsListFromJSONFile)
@@ -16,7 +15,7 @@ import      Lattest.Exec.Testing (Verdict(..))
 import      Lattest.Model.BoundedMonad (BoundedConfiguration(..))
 import      qualified Data.Map as Map
 import      qualified Data.Set as Set
-import      Lattest.Util.STSJSONWriter (stsListToJSONFile, stsToJSONFile)
+import      Lattest.Util.STSJSONWriter (stsToJSONFile)
 import      Data.Tuple (swap)
 import      Control.Monad.State (evalStateT)
 import      System.Random (mkStdGen)
@@ -39,8 +38,8 @@ run = do
     let checked  = [ (sid, prependOutputChecks (\/) ("check_" ++) sts) | (sid, sts, _, _,_, _, _) <- stss ]
         conjunctedSTS = conjunctionAll checked
         conjunctModel = interpretSTSFree conjunctedSTS initVal
-        (seqSelfComposed, discardedTransit) = selfSequentiallyPruned (getVariables initVal) conjunctedSTS
-        (seqComposed, discardedTrans2) = conjunctModel `sequentiallyPruned` seqSelfComposed
+        (seqSelfComposed, _discardedTransit) = selfSequentiallyPruned (getVariables initVal) conjunctedSTS
+        (seqComposed, _discardedTrans2) = conjunctModel `sequentiallyPruned` seqSelfComposed
         initVal  = case stss of
             [] -> error "no STSs loaded"
             (_, _, _, _, val,_,_):_ -> val    -- TODO: now each STS has its initial valuation, but this should be common as we are representing a single system
@@ -77,7 +76,7 @@ run = do
     (mcdcComposed, mcdcReport) <- completeMCDCReportWith SplitInitial [1,2] domainGuards seqComposedSTS inputGates
     putStrLn $ prettyMCDCReport mcdcReport
     -- the MC/DC completed model is the one that is tested
-    let model = interpretSTS mcdcComposed initVal
+    let model = interpretSTSFree mcdcComposed initVal
         -- all switches taken in a test case, also the ones that were covered by an earlier test case
         observeSwitchesTaken = observer Set.empty (\taken intrpr act mq -> pure $ taken <> switchesTaken intrpr mq act) pure
         switches      = allSwitches model
@@ -138,7 +137,7 @@ run = do
     putStrLn $ show (length $ irreplaceable takenBy kept) ++ " of the test cases that increased coverage take a switch that none of the others take"
     putStrLn "input coverage of the test suite:"
     putStr $ prettyPrintInputCoverage es fs suiteReport
-    putStrLn $ ("left to cover: " ++ show leftToCover)
+    putStrLn $ "left to cover: " ++ show leftToCover
 
 -- | Pick elements that together cover the same as all given elements: going from the last element to the first, pick the ones
 -- that cover something that the elements picked so far do not. Then drop the picked elements that the other picked elements have
