@@ -234,8 +234,20 @@ class TransitionMapping t act where
 -- 1. There's a default implementation for its only function,
 -- 2. There's four LTS instances (normal, quiescence, IF, IF+quienscence), three of which re-implement takeTransition,
 -- 3. There's one STS instance, which does not re-implement takeTransition.
--- To nearly all of these observations: Why?? And how does IOTransitionSemantics relate to TransitionSemantics?
--- (if there's an STS TransitionSemantics instance, when would you ever need IOTransitionSemantics?)
+-- To nearly all of these observations: Why?
+-- And how does IOTransitionSemantics relate to TransitionSemantics?
+--   -> It evaluates guard, whereas the STS TransitionSemantics instance does not.
+--      Still, there's big differences between LTS and STS:
+--        - on TransitionSemantics, STS does not re-implement takeTransition, making it always return a self-loop on quiescence and input failure.
+--          LTSs instead only do so if certain transitions are or are not present.
+--        - on IOTransitionSemantics, STSs still don't really match the LTS equivalent:
+--            - for quiescence, LTSs check "are there outputs?" and STSs check "are there outputs AND are all of them unsatisfiable?"
+--            - for input failure, they match conceptually (check 'would the input fail?')
+-- Notes:
+--   Removing the re-implement from:
+--     - LTS Quiescence => tests fail
+--     - LTS IF => tests pass
+--     - LTS SuspIF => tests fail
 class (Ord t, Completable act, TransitionMapping t act, StateSemantics loc q) => TransitionSemantics loc q t tdest act | t act -> tdest where
     {- |
         Find the syntactic transition that applies for the given semantic action value, or alternatively a move within the location.
@@ -476,7 +488,6 @@ instance FiniteMenu (IOAct i o) (IFAct i o) where
 --------------------------------
 -- input-failure + quiescence --
 --------------------------------
--- Ideally this would automatically follow from the above two interpretations stacked to avoid the boilerplate below, but that is a hassle
 
 instance TransitionMapping (IOAct i o) (SuspendedIF i o) where
     asTransition _ (In (InputAttempt(_, False))) = Nothing
@@ -490,7 +501,6 @@ instance (Ord q, Ord i, Ord o) => TransitionSemantics q q (IOAct i o) () (Suspen
         in LocationMove $ if isSpecified mtdestloc
             then forbidden -- if ?i is specified, then the failure of ?i is forbidden
             else underspecified -- input failure is not repetitive: it is allowed, and nothing can be done afterwards, i.e., underspecified
-
     takeTransition loc alph (Out Quiescence) m = LocationMove $ if hasQuiescence (Map.fromSet m alph) then forbidden else BM.ordReturn loc
     takeTransition _ _ act m = TransitionMove (fromSuspendedInputAttempt act, m $ fromSuspendedInputAttempt act)
 
@@ -525,23 +535,23 @@ instance Ord a => StateSemantics a (IntrpState a) where
     asLoc (IntrpState l _) = l
 
 instance (Ord g, TransitionMapping g g') => TransitionMapping (SymInteract g) (GateValue g') where
-    asTransition interactions (GateValue g vals) = do
-        let ts = Set.map interactionGate interactions
-        ig' <- asTransition ts g
-        case List.find (\(SymInteract ig _) -> ig == ig') (Set.toList interactions) of
-            Nothing -> errorWithoutStackTrace "gate not in STS alphabet"
-            Just i@(SymInteract _ vars) ->
-                if List.length vals /= List.length vars
-                    then errorWithoutStackTrace $
-                      "nr of values unequal to nr of parameters: " <> show (List.length vals) <> " values and " <> show (List.length vars) <> " variables"
-                    else if List.all (\(Some var, Some val) -> varType var `eqp` constType val) (zip vars vals)
-                            then Just i
-                            else errorWithoutStackTrace $
-                              "type of variable and value do not match. Variables: ["
-                              <> List.intercalate ", " (map (\(Some v) -> show v) vars)
-                              <> "], Values: ["
-                              <> List.intercalate ", " (map (\(Some (Constant v)) -> show v) vals)
-                              <> "]"
+  asTransition interactions (GateValue g vals) = do
+    let ts = Set.map interactionGate interactions
+    ig' <- asTransition ts g
+    case List.find (\(SymInteract ig _) -> ig == ig') (Set.toList interactions) of
+      Nothing -> errorWithoutStackTrace "gate not in STS alphabet"
+      Just i@(SymInteract _ vars) ->
+        if List.length vals /= List.length vars
+          then errorWithoutStackTrace $
+           "nr of values unequal to nr of parameters: " <> show (List.length vals) <> " values and " <> show (List.length vars) <> " variables"
+          else if List.all (\(Some var, Some val) -> varType var `eqp` constType val) (zip vars vals)
+                then Just i
+                else errorWithoutStackTrace $
+                "type of variable and value do not match. Variables: ["
+                <> List.intercalate ", " (map (\(Some v) -> show v) vars)
+                <> "], Values: ["
+                <> List.intercalate ", " (map (\(Some (Constant v)) -> show v) vals)
+                <> "]"
 
 instance (Ord loc, Completable (GateValue g'), Ord g, TransitionMapping g g') => TransitionSemantics loc (IntrpState loc) (SymInteract g) STStdest (GateValue g') where
 
@@ -587,7 +597,6 @@ instance (Ord loc, Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (
 --------------------
 instance (Ord loc, Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (IOSymInteract i o) STStdest (IOSuspGateValue i o) where
     -- TODO this takeTransition only detects plain 'forbidden', not if hidden in e.g. symbolic locations
-    -- TODO I don't understand the above comment; nothing here is detecting any forbiddens (same goes for the other places with this exact comment)
     ioTakeTransition (IntrpState loc stateVal) alph (GateValue (Out Quiescence) vs) m
      | null vs = do
         qui <- hasSymbolicQuiescence stateVal (Map.fromSet m alph)
@@ -595,6 +604,7 @@ instance (Ord loc, Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (
      | otherwise = error $ "Quiescence transition with values encountered: " <> show vs
     ioTakeTransition q alph act m = return $ takeTransition q alph (fromSuspended <$> act) m
 
+-- TODO: why does something only 'have symbolic quiescence' when there are outputs, but all of them are not satisfiable? For LTSs, quiescence is just allowed if there are outputs.
 hasSymbolicQuiescence :: (BoundedMonad m, BooleanConfiguration m) => Valuation -> Map (IOSymInteract i o) (m (STStdest, loc)) -> IO Bool
 hasSymbolicQuiescence stateVal m = do
     let syntacticallySpecifiedOutputs = filter (isOutputInteract . fst &&& not . isForbidden . snd) (Map.toList m)
@@ -606,6 +616,10 @@ hasSymbolicQuiescence stateVal m = do
 -----------------------
 -- STS input-failure --
 -----------------------
+
+-- Apparently, a failed input is a win for the SUT if it was not allowed, and a win for the tester if it was allowed.
+-- TODO: this doesn't use IO, just the evaluator. Since the addition of existential and universal quantification,
+-- we should move this (and probably also other users of eval) into IO, because not all expressions can be evaluated anymore.
 instance (Ord loc, Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (IOSymInteract i o) STStdest (IFGateValue i o) where
     ioTakeTransition (IntrpState _ stateVal) alph (GateValue (In (InputAttempt(i, False))) gateVals) m =
         case asTransition alph (coerceIO (GateValue (In (InputAttempt (i, True))) gateVals) alph) of
@@ -627,7 +641,6 @@ instance (Ord loc, Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (
 ------------------------------------
 -- STS input-failure + quiescence --
 ------------------------------------
--- Ideally this would automatically follow from the above two interpretations stacked to avoid the boilerplate below, but that is a hassle
 instance (Ord loc, Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (IOSymInteract i o) STStdest (SuspendedIFGateValue i o) where
     ioTakeTransition (IntrpState loc stateVal) alph (GateValue (Out Quiescence) _) m = do
         qui <- hasSymbolicQuiescence stateVal (Map.fromSet m alph)
