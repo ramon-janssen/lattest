@@ -156,6 +156,7 @@ nonDetConcTransFromRel = fromJust <$> transFromRelWith combineNonDet vacuousTran
 nonDetConcTransFromMRel :: (Ord loc, Ord t, BM.OrdMonad m, JoinSemiLattice (m ((), loc))) => [(loc, t, m loc)] -> (loc -> Map t (m ((), loc)))
 nonDetConcTransFromMRel = fromJust <$> transFromRelWith combineNonDet vacuousTrans (\ndl () _ -> BM.ordMap vacuousLoc ndl)
 
+-- TODO: Does this make sense? I would expect to use \/ for outputs and /\ for inputs.
 combineNonDet :: JoinSemiLattice a => a -> a -> Maybe a
 combineNonDet x y = Just $ x \/ y
 
@@ -182,6 +183,7 @@ transFromRelWith c' fe' f' trans = do
     addToMap c fe f te maybeTMapMap = do
         tMapMap <- maybeTMapMap
         let (loc, t, tdest, loc') = fe te
+        -- TODO: seems like this can be simplified to one case instead of 3 with some insertWith's
         case loc `Map.lookup` tMapMap of
             Just tMap -> case t `Map.lookup` tMap of
                 Nothing -> Just $ Map.insert loc (Map.insert t (f loc' tdest t) tMap) tMapMap
