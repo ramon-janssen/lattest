@@ -25,7 +25,7 @@ import Data.Text (unpack)
 import Data.Maybe (fromMaybe)
 import Lattest.Model.Alphabet (IOAct (..), SymInteract (..))
 import Lattest.Model.Automaton (stsTLoc, STStdest)
-import Lattest.Model.BoundedMonad (FreeLattice, atom, (/\))
+import Lattest.Model.BoundedMonad (FreeLattice, atom, (/\), meets)
 import Lattest.Model.StandardAutomata (IOSTS, automaton)
 import Lattest.Model.Symbolic.Expr
 import Data.Some (Some (..))
@@ -37,6 +37,7 @@ import qualified Data.Aeson.Types as JSON
 import qualified Data.Aeson.KeyMap as JSON
 import Data.Aeson.Key (toString)
 import qualified Debug.Trace
+import Control.Applicative (Alternative(..))
 
 -- enum plan:
 -- like 'type: "structure"' implying 'attributes', 'type: "enum"' will imply 'range'.
@@ -488,7 +489,7 @@ instance JSON.FromJSON SwitchDefJson where
 
 data STSJsonFormat = STSJsonFormat
     { stsJsonId            :: String
-    , stsJsonInitLoc       :: LocationId
+    , stsJsonInitLoc       :: [LocationId]
     , stsJsonLocVars       :: Map.Map String VarDefJson
     , stsJsonParams        :: Map.Map String VarDefJson
     , stsJsonInitValuation :: Map.Map String JSON.Value
@@ -504,7 +505,7 @@ instance JSON.FromJSON STSJsonFormat where
     parseJSON = JSON.withObject "STSJsonFormat" $ \o ->
         STSJsonFormat
             <$> (o JSON..:? "id" JSON..!= "")
-            <*> o JSON..:  "initial_location"
+            <*> ((pure <$> o JSON..:  "initial_location") <|> o JSON..: "initial_location")
             <*> o JSON..:  "locationVariables"
             <*> o JSON..:  "parameters"
             <*> (o JSON..:? "initialValuation" JSON..!= Map.empty)
@@ -675,7 +676,7 @@ convertSTSJson json = do
     assignMap <- buildAssignmentMap varMap accMap enums (stsJsonAssignments json)
     switchList <- buildSwitchList gateMap guardMap assignMap (stsJsonSwitches json)
     let transRel = buildTransitionRel switchList
-        initCfg  = atom $ locId (stsJsonInitLoc json)
+        initCfg  = meets $ map (atom . locId) (stsJsonInitLoc json)
         sts      = automaton initCfg alphabet transRel
     return (stsJsonId json, sts, guardMap, Map.map ($ noAssignment) assignMap, initVal, enums, unionAttrNames fields1 fields2)
 
