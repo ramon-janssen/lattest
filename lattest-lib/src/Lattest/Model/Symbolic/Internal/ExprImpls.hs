@@ -793,7 +793,7 @@ sThirdOfThree :: (ExprConstraints a, ExprConstraints b, ExprConstraints c) => Ex
 sThirdOfThree (view -> c) = Expr $ ERight $ ERight c
 -- | Case-of on EThree
 sThree :: Variable a -> Variable b -> Variable c -> Expr x -> Expr x -> Expr x -> EThree a b c -> Expr x
-sThree va vb vc xa xb xc three = let vbc = Variable "sThreeIntermediate" (varType vb `SumType` varType vc) in
+sThree va vb vc xa xb xc three = let vbc = InteractionVariable "sThreeIntermediate" (varType vb `SumType` varType vc) in
   withExprConstraints va $ withExprConstraints vb $ withExprConstraints vc $ withExprConstraints xa $
   sEither va vbc xa (sEither vb vc xb xc (sVar vbc)) three
 
@@ -809,7 +809,7 @@ sFourthOfFour :: (ExprConstraints a, ExprConstraints b, ExprConstraints c, ExprC
 sFourthOfFour (view -> d) = Expr $ ERight $ ERight $ ERight d
 -- | Case-of on EFour
 sFour :: Variable a -> Variable b -> Variable c -> Variable d -> Expr x -> Expr x -> Expr x -> Expr x -> EFour a b c d -> Expr x
-sFour va vb vc vd xa xb xc xd four = let vthree = Variable "sFourIntermediate1" (varType vb `SumType` (varType vc `SumType` varType vd)) in
+sFour va vb vc vd xa xb xc xd four = let vthree = InteractionVariable "sFourIntermediate1" (varType vb `SumType` (varType vc `SumType` varType vd)) in
   withExprConstraints va $ withExprConstraints vb $ withExprConstraints vc $ withExprConstraints vd $ withExprConstraints xa $
   sEither va vthree xa (sThree vb vc vd xb xc xd $ sVar vthree) four
 
@@ -817,7 +817,7 @@ sFour va vb vc vd xa xb xc xd four = let vthree = Variable "sFourIntermediate1" 
 type EFive a b c d e = Expr (Either a (Either b (Either c (Either d e))))
 -- | Case-of on EFive
 sFive :: Variable a -> Variable b -> Variable c -> Variable d -> Variable e -> Expr x -> Expr x -> Expr x -> Expr x -> Expr x -> EFive a b c d e -> Expr x
-sFive va vb vc vd ve xa xb xc xd xe five = let vfour = Variable "sFiveIntermediate1" (varType vb `SumType` (varType vc `SumType` (varType vd `SumType` varType ve))) in
+sFive va vb vc vd ve xa xb xc xd xe five = let vfour = InteractionVariable "sFiveIntermediate1" (varType vb `SumType` (varType vc `SumType` (varType vd `SumType` varType ve))) in
   withExprConstraints va $ withExprConstraints vb $ withExprConstraints vc $ withExprConstraints vd $ withExprConstraints ve $ withExprConstraints xa $
   sEither va vfour xa (sFour vb vc vd ve xb xc xd xe $ sVar vfour) five
 
@@ -849,15 +849,15 @@ instance SEnum4 a => SEnum5 (Either () a) where
 type SEnumThree = EThree () () ()
 -- | Case-of on Enum with 3 options
 sEnum3 :: Expr a -> Expr a -> Expr a -> SEnumThree -> Expr a
-sEnum3 = sThree (Variable "1of3" UnitType) (Variable "2of3" UnitType) (Variable "3of3" UnitType)
+sEnum3 = sThree (InteractionVariable "1of3" UnitType) (InteractionVariable "2of3" UnitType) (InteractionVariable "3of3" UnitType)
 type SEnumFour = EFour () () () ()
 -- | Case-of on Enum with 4 options
 sEnum4 :: Expr a -> Expr a -> Expr a -> Expr a -> SEnumFour -> Expr a
-sEnum4 = sFour (Variable "1of4" UnitType) (Variable "2of4" UnitType) (Variable "3of4" UnitType) (Variable "4of4" UnitType)
+sEnum4 = sFour (InteractionVariable "1of4" UnitType) (InteractionVariable "2of4" UnitType) (InteractionVariable "3of4" UnitType) (InteractionVariable "4of4" UnitType)
 type SEnumFive = EFive () () () () ()
 -- | Case-of on Enum with 5 options
 sEnum5 :: Expr a -> Expr a -> Expr a -> Expr a -> Expr a -> SEnumFive -> Expr a
-sEnum5 = sFive (Variable "1of5" UnitType) (Variable "2of5" UnitType) (Variable "3of5" UnitType) (Variable "4of5" UnitType) (Variable "5of5" UnitType)
+sEnum5 = sFive (InteractionVariable "1of5" UnitType) (InteractionVariable "2of5" UnitType) (InteractionVariable "3of5" UnitType) (InteractionVariable "4of5" UnitType) (InteractionVariable "5of5" UnitType)
 
 sForall :: (ExprConstraints a) => Variable a -> Expr Bool -> Expr Bool
 sForall v (view -> x) = Expr $ Forall v x
@@ -944,7 +944,9 @@ varsToGuard (VarModel vars) = sAnd $ Set.fromList $ map (\(var :=> val) -> has @
 infixr 0 =:
 
 assign :: Variable t -> Expr t -> VarModel -> VarModel
-assign v e = VarModel . DMap.insert v e . runVarModel
+assign v e varmodel
+ | LocationVariable{} <- v = VarModel . DMap.insert v e $ runVarModel varmodel
+ | otherwise = error $ "Assignment to interaction variable: " <> show v <> " =: " <> show e
 
 assignValue :: ExprConstraints t => Variable t -> t -> Valuation -> Valuation
 assignValue v val = Valuation . DMap.insert v (Constant val) . runValuation

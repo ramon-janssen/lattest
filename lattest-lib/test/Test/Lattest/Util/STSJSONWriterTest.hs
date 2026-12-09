@@ -1,8 +1,6 @@
 {-# LANGUAGE GADTs #-}
-{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE ScopedTypeVariables #-}
-{-# LANGUAGE TypeApplications #-}
 
 module Test.Lattest.Util.STSJSONWriterTest
     ( testSTSJSONWriterComposedConjunction
@@ -47,12 +45,12 @@ assertWrittenJSONMatches expectedFile sid sts guardmap assmap enums valuation = 
         (Left err, _) -> assertFailure (expectedFile ++ ": failed to decode written JSON: " ++ err)
         (_, Left err) -> assertFailure (expectedFile ++ ": failed to decode expected JSON fixture: " ++ err)
 
-pvar = Variable "p" IntType
-xvar = Variable "x" IntType
-yvar = Variable "y" BoolType
-labelVar = Variable "label" (ListType CharType)
-pairVar = Variable "pair" (TupleType IntType (ListType CharType))
-itemsVar = Variable "items" (ListType IntType)
+pvar = InteractionVariable "p" IntType
+xvar = LocationVariable "x" IntType
+yvar = LocationVariable "y" BoolType
+labelVar = InteractionVariable "label" (ListType CharType)
+pairVar = LocationVariable "pair" (TupleType IntType (ListType CharType))
+itemsVar = error "used as both parameter and in initial valuation" "items" (ListType IntType)
 gYTrue = y .== sConst True
 gYFalse = y .== sConst False
 assignDupX = xvar =: (sVar xvar .+ sConst (1 :: Integer))

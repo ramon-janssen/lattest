@@ -18,11 +18,11 @@ import Lattest.Model.BoundedMonad(FreeLattice, atom)
 import Lattest.Model.Symbolic.Expr(Variable(..), Type(..), Valuation(..), Constant (..), emptyValuation)
 
 pvar :: Variable Integer
-pvar = Variable "p" IntType
+pvar = InteractionVariable "p" IntType
 qvar :: Variable Integer
-qvar = Variable "q" IntType
+qvar = InteractionVariable "q" IntType
 xvar :: Variable Integer
-xvar = Variable "x" IntType
+xvar = LocationVariable "x" IntType
 
 stsExampleInitAssign :: Valuation
 stsExampleInitAssign = stsExampleInitAssignWith 0
