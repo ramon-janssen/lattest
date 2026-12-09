@@ -2,6 +2,7 @@
 {-# LANGUAGE FlexibleInstances #-}
 {-# LANGUAGE DeriveFunctor #-}
 {-# LANGUAGE DeriveGeneric #-}
+{-# LANGUAGE PatternSynonyms #-}
 
 {-|
     This module contains the definitions and semantics of different forms of observable actions, and inputs used in testing experiments.
@@ -50,7 +51,7 @@ SuspendedIF,
 asSuspendedInputAttempt,
 fromSuspendedInputAttempt,
 -- * STS
-SymInteract(..),
+SymInteract(SymInteract),
 IOSymInteract,
 SymGuard,
 GateValue(..),
@@ -64,6 +65,7 @@ isOutputGate,
 isInputInteract,
 isOutputInteract,
 interactionGate,
+interactionVars,
 valueGate,
 IOSuspGateValue,
 IFGateValue,
@@ -77,6 +79,7 @@ import Data.Aeson(FromJSON, ToJSON)
 import GHC.Generics (Generic)
 import Data.Some (Some (..))
 import Data.List (intercalate)
+import Lattest.Model.Symbolic.Internal.ExprDefs (isInteractVar)
 
 {- |
     If an input type is an 'TestChoice' to a type of observable actions, this means that
@@ -276,11 +279,18 @@ fromSuspendedInputAttempt _ = error "failed fromSuspendedInputAttempt"
 
 
 -- STS data types
-data SymInteract g = SymInteract g [Some Variable] deriving (Eq, Ord, Functor)
+data SymInteract g = SymInteract' g [Some Variable] deriving (Eq, Ord, Functor)
+{-# COMPLETE SymInteract #-}
+pattern SymInteract :: g -> [Some Variable] -> SymInteract g
+pattern SymInteract g vs <- SymInteract' g vs where
+  SymInteract g vs = if all (\(Some v) -> isInteractVar v) vs then SymInteract' g vs else error "encountered a location variable used as a parameter"
 type IOSymInteract i o = SymInteract (IOAct i o)
 
 interactionGate :: SymInteract g -> g
 interactionGate (SymInteract g' _) = g'
+
+interactionVars :: SymInteract g -> [Some Variable]
+interactionVars (SymInteract _ v) = v
 
 instance (Show g) => Show (SymInteract g) where
   show (SymInteract g' vars) = show g' ++ " [" ++ intercalate "," (map (\(Some v) -> show v) vars) ++ "]"
