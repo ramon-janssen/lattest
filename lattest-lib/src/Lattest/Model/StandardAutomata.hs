@@ -103,6 +103,7 @@ import Lattest.Model.Symbolic.SolveSTS (indexExpr, indexVar)
 import Lattest.SMT (Some)
 import System.IO.Unsafe (unsafePerformIO)
 import Lattest.Model.Symbolic.SolveSymPrim (isGuardSatisfiable)
+import Lattest.Util.IOUtils (insertWithM)
 
 -- | construct an alphabet of input-output-actions (`IOAct`) from separate alphabets of inputs and outputs
 ioAlphabet :: (Traversable t, Ord i, Ord o) => t i -> t o -> Set.Set (IOAct i o)
@@ -156,9 +157,12 @@ nonDetConcTransFromRel = fromJust <$> transFromRelWith combineNonDet vacuousTran
 nonDetConcTransFromMRel :: (Ord loc, Ord t, BM.OrdMonad m, JoinSemiLattice (m ((), loc))) => [(loc, t, m loc)] -> (loc -> Map t (m ((), loc)))
 nonDetConcTransFromMRel = fromJust <$> transFromRelWith combineNonDet vacuousTrans (\ndl () _ -> BM.ordMap vacuousLoc ndl)
 
--- TODO: Does this make sense? I would expect to use \/ for outputs and /\ for inputs.
+-- note: This got changed to Nothing because it wasn't used
+-- and we decided failing might be better in case of overlapping transitions.
+-- If a new usecase shows that \/ or /\ is a logical combination function here,
+-- feel free to change.
 combineNonDet :: JoinSemiLattice a => a -> a -> Maybe a
-combineNonDet x y = Just $ x \/ y
+combineNonDet _ _ = Nothing -- Just $ x \/ y
 
 combineDet :: p1 -> p2 -> Maybe a
 combineDet _ _ = Nothing
@@ -183,14 +187,15 @@ transFromRelWith c' fe' f' trans = do
     addToMap c fe f te maybeTMapMap = do
         tMapMap <- maybeTMapMap
         let (loc, t, tdest, loc') = fe te
-        -- TODO: seems like this can be simplified to one case instead of 3 with some insertWith's
-        case loc `Map.lookup` tMapMap of
-            Just tMap -> case t `Map.lookup` tMap of
-                Nothing -> Just $ Map.insert loc (Map.insert t (f loc' tdest t) tMap) tMapMap
-                Just prevLoc -> do
-                    combinedLoc <- c prevLoc $ f loc' tdest t
-                    Just $ Map.insert loc (Map.insert t combinedLoc tMap) tMapMap
-            Nothing -> Just $ Map.insert loc (Map.singleton t (f loc' tdest t)) tMapMap
+        insertWithM
+          (\tMap _ -> insertWithM
+                        c
+                        t
+                        (f loc' tdest t)
+                        tMap)
+          loc
+          (Map.singleton t (f loc' tdest t))
+          tMapMap
 
 {- |
     Create a transition relation from a transition function. Warning: to use the resulting transition relation in an automaton, the function must be defined
