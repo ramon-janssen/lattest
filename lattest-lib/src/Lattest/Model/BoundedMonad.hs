@@ -53,6 +53,7 @@ isSpecified,
 isIndefinite,
 isConclusive,
 -- ** Utility types
+BoundedTraversable,
 BoundedMonad,
 BoundedFunctor,
 -- ** General non-determinism
@@ -61,8 +62,7 @@ MeetSemiLattice,
 (\/),
 (/\),
 -- ** Mapping between lattices and boolean expressions
-BooleanConfiguration,
-asExpr,
+BooleanConfiguration(..),
 asDualExpr,
 -- ** 'Data.OrdMonad' re-export, for convenience.
 module OM,
@@ -265,6 +265,9 @@ isAllowed = not . isForbidden
 isSpecified :: (BoundedConfiguration m) => m t -> Bool
 isSpecified = not . isUnderspecified
 
+-- | Abbreviation for types which are bounded configurations, Traversables, and Monads.
+type BoundedTraversable m = (BoundedConfiguration m, OM.OrdTraversable m, OM.OrdMonad m)
+
 -- | Abbreviation for types which are both bounded configurations and Monads.
 type BoundedMonad m = (BoundedConfiguration m, OM.OrdMonad m)
 
@@ -283,16 +286,22 @@ class MeetSemiLattice a where
 --instance Lattice a => JoinSemiLattice a where
 --    join = (L.\/)
 
-class BooleanConfiguration m where -- TODO: possibly this class can be less ad-hoc, e.g. via some lattice-theoretic concept
+class BooleanConfiguration m where
+-- TODO: possibly this class can be less ad-hoc, e.g. via some lattice-theoretic concept
     asExpr :: m (E.Expr Bool) -> E.Expr Bool
+    asBool :: m Bool -> Bool
 
 instance BooleanConfiguration Det where
     asExpr (Det q) = q
     asExpr ForbiddenDet = E.sFalse
     asExpr UnderspecDet = E.sTrue
+    asBool (Det q) = q
+    asBool ForbiddenDet = False
+    asBool UnderspecDet = True
 
 instance BooleanConfiguration FreeLattice where
     asExpr (FreeLattice x) = Set.foldr (E..&&) E.sTrue $ Set.map (Set.foldr (E..||) E.sFalse) x
+    asBool (FreeLattice x) = Set.foldr (&&) True $ Set.map (Set.foldr (||) False) x
 
 asDualExpr :: (OrdFunctor m, BooleanConfiguration m) => m (E.Expr Bool) -> E.Expr Bool
 asDualExpr m = E.sNot $ asExpr $ E.sNot OM.<#> m

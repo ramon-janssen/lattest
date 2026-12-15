@@ -77,16 +77,15 @@ where
 
 import Prelude hiding (lookup)
 
-import Lattest.Model.BoundedMonad(BoundedMonad, BoundedConfiguration, BooleanConfiguration, isForbidden, forbidden, underspecified, isSpecified)
+import Lattest.Model.BoundedMonad(BoundedMonad, BoundedConfiguration, BooleanConfiguration (..), isForbidden, forbidden, underspecified, isSpecified, asExpr, BoundedTraversable)
 import qualified Lattest.Model.BoundedMonad as BM
 import Lattest.Model.Alphabet(IOAct(In,Out),isOutput,IOSuspAct,Suspended(Quiescence),IFAct,InputAttempt(..),fromSuspended,asSuspended,fromInputAttempt,asInputAttempt,SuspendedIF,asSuspendedInputAttempt,fromSuspendedInputAttempt,
     SymInteract(..),IOSymInteract,GateValue(..), IOGateValue, IOSuspGateValue, IFGateValue, SuspendedIFGateValue, SymGuard, isOutputInteract, interactionGate, isInputInteract, isInput)
-import Lattest.Model.Symbolic.SolveSymPrim(combineGuards, substituteInGuard, evaluateGuard, isGuardSatisfiable)
+import Lattest.Model.Symbolic.SolveSymPrim(substituteInGuard, evaluateGuard, isGuardSatisfiable)
 import Lattest.Util.Utils((&&&), takeArbitrary)
 
 import Control.Exception(throw,Exception)
 
-import Control.Arrow(second)
 
 import qualified Data.Foldable as Foldable
 import Data.Functor.Identity(Identity(Identity), runIdentity)
@@ -101,7 +100,6 @@ import Lattest.Model.Symbolic.Expr(Valuation(..), VarModel, Variable(..),Expr(..
 import Data.Some (Some (..))
 import Data.EqP (EqP(..))
 import qualified Data.Dependent.Map as DMap
-import Control.Monad.Extra (anyM)
 import Lattest.Model.Symbolic.Internal.ExprDefs (fromConst)
 import Data.Kind (Type)
 import Data.Type.Equality ((:~:)(..))
@@ -263,7 +261,7 @@ class (Ord t, Completable act, TransitionMapping t act, StateSemantics loc q) =>
         Find the syntactic transition that applies for the given semantic action value, or alternatively a move within the location.
         The function may be partial, following the given alphabet.
     -}
-    ioTakeTransition :: (BoundedMonad m, BooleanConfiguration m) => q -> Set t -> act -> (t -> m (tdest, loc)) -> IO (Move m t tdest loc)
+    ioTakeTransition :: (BoundedTraversable m, BooleanConfiguration m) => q -> Set t -> act -> (t -> m (tdest, loc)) -> IO (Move m t tdest loc)
     ioTakeTransition q alph act trans' = return $ case asTransition alph act of
         Nothing -> LocationMove $ BM.ordReturn (asLoc q)
         Just t -> TransitionMove (t, trans' t)
@@ -553,7 +551,10 @@ instance (Ord g, TransitionMapping g g') => TransitionMapping (SymInteract g) (G
                 <> List.intercalate ", " (map (\(Some (Constant v)) -> show v) vals)
                 <> "]"
 
-instance (Ord loc, Completable (GateValue g'), Ord g, TransitionMapping g g') => TransitionSemantics loc (IntrpState loc) (SymInteract g) STStdest (GateValue g') where
+-- note: This purposely does not use TransitionMapping (i.e. it keeps 'g' constant between the SymInteract and the GateValue),
+-- restricting it to STSs without quiescence and/or input-failure. Supporting those would typecheck, but not behave as intended
+-- (it'd be similar to removing the re-implementation of takeTransition from the quiescent and/or input-failured instances for LTSs)
+instance (Ord loc, Completable (GateValue g), Ord g) => TransitionSemantics loc (IntrpState loc) (SymInteract g) STStdest (GateValue g) where
 
 instance (Ord loc, BoundedMonad (M it), STSFoo it loc i o i' o') => StepSemantics it loc i o STStdest where -- m loc (IntrpState loc) (SymInteract g) STStdest (GateValue g') where
   move (IntrpState _l1 stateValuation) gv@(GateValue _ gateVals) (Just (SymInteract _ gateVars, STSLoc (guard,assign))) l2 =
@@ -595,7 +596,7 @@ instance (Ord loc, Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (
 --------------------
 -- STS quiescence --
 --------------------
-instance (Ord loc, Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (IOSymInteract i o) STStdest (IOSuspGateValue i o) where
+instance (Ord loc, Ord i, Ord o, Show i, Show o, Show loc) => IOTransitionSemantics loc (IntrpState loc) (IOSymInteract i o) STStdest (IOSuspGateValue i o) where
     -- TODO this takeTransition only detects plain 'forbidden', not if hidden in e.g. symbolic locations
     ioTakeTransition (IntrpState loc stateVal) alph (GateValue (Out Quiescence) vs) m
      | null vs = do
@@ -604,12 +605,14 @@ instance (Ord loc, Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (
      | otherwise = error $ "Quiescence transition with values encountered: " <> show vs
     ioTakeTransition q alph act m = return $ takeTransition q alph (fromSuspended <$> act) m
 
--- TODO: why does something only 'have symbolic quiescence' when there are outputs, but all of them are not satisfiable? For LTSs, quiescence is just allowed if there are outputs.
-hasSymbolicQuiescence :: (BoundedMonad m, BooleanConfiguration m) => Valuation -> Map (IOSymInteract i o) (m (STStdest, loc)) -> IO Bool
+hasSymbolicQuiescence :: (BoundedTraversable m, BooleanConfiguration m, Show i, Show o, Show loc) => Valuation -> Map (IOSymInteract i o) (m (STStdest, loc)) -> IO Bool
 hasSymbolicQuiescence stateVal m = do
     let syntacticallySpecifiedOutputs = filter (isOutputInteract . fst &&& not . isForbidden . snd) (Map.toList m)
-        outputsAndCombinedGuards = second (combineGuards . BM.ordMap (substituteInGuard stateVal . tdestlocToGuard)) <$> syntacticallySpecifiedOutputs
-    not <$> anyM (\(SymInteract _ vars, guard) -> isGuardSatisfiable vars guard) outputsAndCombinedGuards
+        -- whether or not quiescence is allowed is decided per atom, not on the formula.
+        -- Collapsing the formula before 'isGuardSatisfiable' would break `/\` and `\/`'s defining properties.
+        -- See e.g. `testLatticeSTSUnimplementable`, or Ramon's thesis section 4.5.1 for more details.
+    areOutputsSatisfiable <- traverse (\(SymInteract _ vars, mtdestloc) -> asBool <$> BM.ordTraverse (isGuardSatisfiable vars . substituteInGuard stateVal . tdestlocToGuard) mtdestloc) syntacticallySpecifiedOutputs
+    return $ all not areOutputsSatisfiable
     where
     tdestlocToGuard (STSLoc (guard, _), _) = guard
 
@@ -621,27 +624,28 @@ hasSymbolicQuiescence stateVal m = do
 -- TODO: this doesn't use IO, just the evaluator. Since the addition of existential and universal quantification,
 -- we should move this (and probably also other users of eval) into IO, because not all expressions can be evaluated anymore.
 instance (Ord loc, Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (IOSymInteract i o) STStdest (IFGateValue i o) where
-    ioTakeTransition (IntrpState _ stateVal) alph (GateValue (In (InputAttempt(i, False))) gateVals) m =
-        case asTransition alph (coerceIO (GateValue (In (InputAttempt (i, True))) gateVals) alph) of
-            Nothing -> error "TransitionSemantics IFGateValue: error"
-            Just interact'@(SymInteract _ gateVars) ->
-                let gateVal = buildGateValuation gateVars gateVals
-                    mtdestloc = m interact'
-                    guard = combineGuards $ tdestlocToGuard BM.<#> mtdestloc
-                    guardVal = evaluateGuard $ substituteInGuard gateVal $ substituteInGuard stateVal guard
-                in return $ LocationMove $ if isSpecified mtdestloc && guardVal
-                    then forbidden
-                    else underspecified
-        where
-        tdestlocToGuard (STSLoc (guard, _), _) = guard
-        coerceIO :: IFGateValue i o -> Set.Set (IOSymInteract i o) -> IFGateValue i o
-        coerceIO = const
-    ioTakeTransition q alph gateValue m = return $ takeTransition q alph (fromInputAttempt <$> gateValue) m
+  ioTakeTransition (IntrpState _ stateVal) alph (GateValue (In (InputAttempt(i, False))) gateVals) m =
+    case asTransition alph (coerceIO (GateValue (In (InputAttempt (i, True))) gateVals) alph) of
+      Nothing -> error "TransitionSemantics IFGateValue: error"
+      Just interact'@(SymInteract _ gateVars) ->
+        let gateVal = buildGateValuation gateVars gateVals
+            mtdestloc = m interact'
+            --TODO
+            guard = asExpr $ tdestlocToGuard BM.<#> mtdestloc
+            guardVal = evaluateGuard $ substituteInGuard gateVal $ substituteInGuard stateVal guard
+        in return $ LocationMove $ if isSpecified mtdestloc && guardVal
+                                    then forbidden
+                                    else underspecified
+    where
+    tdestlocToGuard (STSLoc (guard, _), _) = guard
+    coerceIO :: IFGateValue i o -> Set.Set (IOSymInteract i o) -> IFGateValue i o
+    coerceIO = const
+  ioTakeTransition q alph gateValue m = return $ takeTransition q alph (fromInputAttempt <$> gateValue) m
 
 ------------------------------------
 -- STS input-failure + quiescence --
 ------------------------------------
-instance (Ord loc, Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (IOSymInteract i o) STStdest (SuspendedIFGateValue i o) where
+instance (Ord loc, Ord i, Ord o, Show i, Show o, Show loc) => IOTransitionSemantics loc (IntrpState loc) (IOSymInteract i o) STStdest (SuspendedIFGateValue i o) where
     ioTakeTransition (IntrpState loc stateVal) alph (GateValue (Out Quiescence) _) m = do
         qui <- hasSymbolicQuiescence stateVal (Map.fromSet m alph)
         return $ LocationMove $ if qui then BM.ordReturn loc else forbidden
@@ -651,7 +655,8 @@ instance (Ord loc, Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (
             Just interact'@(SymInteract _ gateVars) ->
                 let gateVal = buildGateValuation gateVars gateVals
                     mtdestloc = m interact'
-                    guard = combineGuards $ tdestlocToGuard BM.<#> mtdestloc
+                    --TODO
+                    guard = asExpr $ tdestlocToGuard BM.<#> mtdestloc
                     guardVal = evaluateGuard $ substituteInGuard gateVal $ substituteInGuard stateVal guard
                 in return $ LocationMove $ if isSpecified mtdestloc && guardVal
                     then forbidden

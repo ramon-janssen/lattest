@@ -4,7 +4,6 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE ViewPatterns #-}
 module Lattest.Model.Symbolic.SolveSymPrim (
-combineGuards,
 substituteInGuard,
 evaluateGuard,
 solveAnySequential,
@@ -14,7 +13,6 @@ isGuardSatisfiable
 ) where
 
 import Lattest.Model.Alphabet(SymInteract(..), GateValue(..), SymGuard)
-import Lattest.Model.BoundedMonad(BooleanConfiguration, OrdFunctor, asDualExpr)
 import qualified Lattest.Model.Symbolic.Expr as E
 import Lattest.Model.Symbolic.Expr (Valuation,Variable(..), runValuation, eval, substConst, Expr)
 import Lattest.Model.Symbolic.Internal.ExprDefs (Expr (..))
@@ -33,12 +31,6 @@ import qualified Data.Map as Map
 import Data.Maybe (fromMaybe, isJust)
 import Control.Monad (forM_, filterM)
 import qualified Data.Set as Set
-
-{-|
-    Combine the given guards into one.
--}
-combineGuards :: (BooleanConfiguration m, OrdFunctor m) => m SymGuard -> SymGuard
-combineGuards = asDualExpr
 
 {-|
     In the given guard, substitute the given valuation.

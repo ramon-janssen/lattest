@@ -625,8 +625,8 @@ testLatticeSTSQuiescentFail2 testName _ = TestCase $ do
                      ╱——————————\      
     x:=0            ╱            \     
     ———>•—————————>• ) !end(p,q)  ———>•
-        ?startp   ╲   〚p+q=x〛  /     
-         〚1<p<3〛     ╲——————————/      
+        ?startp   ╲   〚p+q=x〛/     
+         〚1<p<3〛 ╲——————————/      
           x ≔ p                        
                                        
   parameterized by whether to split the second state into two, where the branching occurs on the first transition (with equal guards) instead of the second
@@ -659,6 +659,7 @@ specUnimplementableParameterized splitFirst =
 
 testLatticeSTSUnimplementable :: String -> Bool -> Test
 testLatticeSTSUnimplementable testName splitFirst = TestCase $ do
+    print ("unimplementable", splitFirst)
     let nrSteps = 2
 
     let testSelector = randomDataOrWaitForOutputTestSelectorFromSeed 10 456 0.0 `untilCondition` stopAfterSteps nrSteps
@@ -667,6 +668,7 @@ testLatticeSTSUnimplementable testName splitFirst = TestCase $ do
     let specIntrpr = interpretSTSQuiescentInputAttemptFreeSlow (specUnimplementableParameterized splitFirst) stsExampleInitAssign
     (verdict, ((observed, _), _)) <- runSTSTester specIntrpr testSelector imp
 
+    print ("unimplementable", splitFirst)
     assertEqual (testName ++ ": expected Fail after " ++ show observed) Fail verdict
     assertEqual (testName ++ ": expected nonconformal trace") [
                 inp "start" [int 2],

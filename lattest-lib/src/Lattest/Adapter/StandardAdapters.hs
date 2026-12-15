@@ -73,8 +73,6 @@ import Data.ByteString.Lazy(toStrict,snoc)
 import Data.List(singleton)
 import Data.Time.Clock(getCurrentTime,addUTCTime,diffUTCTime,NominalDiffTime,secondsToNominalDiffTime,nominalDiffTimeToSeconds)
 
-import Debug.Trace(trace) -- FIXME find a better alternative
-
 import GHC.Conc(forkIO, newTVarIO, TVar, retry, atomically, writeTVar, readTVar, STM, orElse, killThread)
 
 import Network.Socket(HostName, PortNumber)
@@ -120,7 +118,7 @@ parseJSONActionsFromSut adap = do
     mapActionsFromSut (fromResult . fromJSON) valueAdap
     where
     fromResult (Success s) = s
-    fromResult (Error e) = Debug.Trace.trace e $ undefined e -- TODO handle error case
+    fromResult (Error e) = error e -- TODO handle error case
 
 -- transform an adapter to transfer input commands to observed actions
 --

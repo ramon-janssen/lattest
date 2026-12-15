@@ -13,7 +13,8 @@ import qualified Reference.FreeLatticeSlow as FL
 import qualified Data.Map as Map
 import qualified Data.Set as Set
 import qualified Control.Monad as CM
-import qualified Debug.Trace as Trace
+
+import qualified Debug.Trace
 
 -- operations for constructing free lattices. The Map of the Bind operation contains keys for exactly all free  variables in the bound lattice
 data LatticeOp a = Var a | Top | Bot | Join (LatticeOp a) (LatticeOp a) | Meet (LatticeOp a) (LatticeOp a) | Bind (LatticeOp a) (Map.Map a (LatticeOp a)) deriving (Eq, Ord, Show)
@@ -75,7 +76,7 @@ prop_latticeIsCNF l =
         standard = constructLattice l
         outcome = (cnfToLattice $ cnf) == standard
         message = "CNF:\n" ++ show cnf ++ "\n\nstandard:\n" ++ show standard ++ "\n\n"
-    in if outcome then True else Trace.trace message False
+    in if outcome then True else Debug.Trace.trace message False
     where
     cnfToLattice :: BM.FreeLattice a -> FL.FreeLatticeSlow a
     cnfToLattice (BM.FreeLattice ls) = cnfToLattice' ls
