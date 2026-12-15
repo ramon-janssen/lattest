@@ -59,8 +59,7 @@ solveAnySequential extraSolutions ((interact'@(SymInteract _ vars),guard):alph) 
     case maybeSolved of
         Nothing -> solveAnySequential extraSolutions alph
         Just solved -> return $ Just $ valuationToGateValue interact' solved
---data SymInteract g = SymInteract g [Variable]
---data GateValue g = GateValue g [Constant]
+
 valuationToGateValue :: SymInteract g -> Valuation -> GateValue g
 valuationToGateValue (SymInteract g' params) valuation =
     GateValue g' $ fmap (getValueForVar $ runValuation valuation) params
@@ -202,7 +201,7 @@ solveGuardAmong extraSolutions vars guard = StateT $ \randomgen ->
     hasMultipleValues :: Some Variable -> Bool
     hasMultipleValues (Some var) = case varType var of
       E.UnitType -> False
-      E.TupleType a b -> hasMultipleValues (Some $ Variable (varName var) a) || hasMultipleValues (Some $ Variable (varName var) b)
+      E.TupleType a b -> hasMultipleValues (Some $ InteractionVariable (varName var) a) || hasMultipleValues (Some $ InteractionVariable (varName var) b)
       _ -> True
 
     atleastoneisdifferent :: Valuation -> SymGuard

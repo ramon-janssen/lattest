@@ -175,8 +175,8 @@ toExpr varmap accmap enummap = \case
         "len" -> Right $ IntType :=> sLength x
         "head" -> Right $ t :=> sHead x
         "tail" -> Right $ ListType t :=> sTail x
-        "uniqueElem" -> Right $ BoolType :=> let seen = Variable "uniqueSeen" (TupleType BoolType $ ListType t)
-                                                 y = Variable "uniqueIterator" t
+        "uniqueElem" -> Right $ BoolType :=> let seen = InteractionVariable "uniqueSeen" (TupleType BoolType $ ListType t)
+                                                 y = InteractionVariable "uniqueIterator" t
                                                  step = sIfThenElse
                                                   (sFirst (sVar seen) .&& sNot (sElem (sVar y) (sSecond $ sVar seen)))
                                                   (sPair sTrue $ sCons (sVar y) (sSecond $ sVar seen))
@@ -261,21 +261,21 @@ toExpr varmap accmap enummap = \case
       t'' :=> ys <- go xs
       case t'' of
         ListType t -> do
-          t' :=> g <- toExpr (Map.insert v (Some (Variable v t)) varmap) accmap enummap f
+          t' :=> g <- toExpr (Map.insert v (Some (InteractionVariable v t)) varmap) accmap enummap f
           withExprConstraints t $ withExprConstraints t' case op of
-            "map" -> Right $ ListType t' :=> sMap (Variable v t) g ys
+            "map" -> Right $ ListType t' :=> sMap (InteractionVariable v t) g ys
             "filter" -> case geq BoolType t' of
-              Just Refl -> Right $ ListType t :=> sFilter (Variable v t) g ys
+              Just Refl -> Right $ ListType t :=> sFilter (InteractionVariable v t) g ys
               Nothing -> Left "non-bool function in filter"
             "forall" -> case geq BoolType t' of
-              Just Refl -> Right $ BoolType :=> let y = Variable "forallAccumulator" BoolType
-                                                    x = Variable "forallIterator" BoolType
-                                                in sFoldr x y (sVar x .&& sVar y) sTrue $ sMap (Variable v t) g ys
+              Just Refl -> Right $ BoolType :=> let y = InteractionVariable "forallAccumulator" BoolType
+                                                    x = InteractionVariable "forallIterator" BoolType
+                                                in sFoldr x y (sVar x .&& sVar y) sTrue $ sMap (InteractionVariable v t) g ys
               Nothing -> Left "non-bool function in forall"
             "exists" -> case geq BoolType t' of
-              Just Refl -> Right $ BoolType :=> let y = Variable "existsAccumulator" BoolType
-                                                    x = Variable "existsIterator" BoolType
-                                                in sFoldr x y (sVar x .|| sVar y) sFalse $ sMap (Variable v t) g ys
+              Just Refl -> Right $ BoolType :=> let y = InteractionVariable "existsAccumulator" BoolType
+                                                    x = InteractionVariable "existsIterator" BoolType
+                                                in sFoldr x y (sVar x .|| sVar y) sFalse $ sMap (InteractionVariable v t) g ys
               Nothing -> Left "non-bool function in forall"
             _ -> Left $ "unknown or mistyped op3: " <> op
         _ -> Left "op3 received non-list as third expression"
@@ -285,10 +285,10 @@ toExpr varmap accmap enummap = \case
       st :=> e <- go e3
       case st of
         SumType t1 t2 -> do
-          t  :=> l <- toExpr (Map.insert v1 (Some (Variable v1 t1)) varmap) accmap enummap e1
-          t' :=> r <- toExpr (Map.insert v2 (Some (Variable v2 t2)) varmap) accmap enummap e2
+          t  :=> l <- toExpr (Map.insert v1 (Some (InteractionVariable v1 t1)) varmap) accmap enummap e1
+          t' :=> r <- toExpr (Map.insert v2 (Some (InteractionVariable v2 t2)) varmap) accmap enummap e2
           withExprConstraints t1 $ withExprConstraints t2 $ withExprConstraints t case geq t t' of
-            Just Refl -> Right $ t :=> sEither (Variable v1 t1) (Variable v2 t2) l r e
+            Just Refl -> Right $ t :=> sEither (InteractionVariable v1 t1) (InteractionVariable v2 t2) l r e
             Nothing -> Left "wrongly typed either"
         _ -> Left "non-Either in either"
     op5 "foldr" v1 v2 f i xs = do
@@ -296,9 +296,9 @@ toExpr varmap accmap enummap = \case
       case lt of
         ListType ta -> do
           tb :=> i' <- go i
-          tb' :=> g <- toExpr (Map.insert v1 (Some (Variable v1 ta)) $ Map.insert v2 (Some (Variable v2 tb)) varmap) accmap enummap f
+          tb' :=> g <- toExpr (Map.insert v1 (Some (InteractionVariable v1 ta)) $ Map.insert v2 (Some (InteractionVariable v2 tb)) varmap) accmap enummap f
           withExprConstraints ta case geq tb tb' of
-            Just Refl -> Right $ tb :=> sFoldr (Variable v1 ta) (Variable v2 tb) g i' ys
+            Just Refl -> Right $ tb :=> sFoldr (InteractionVariable v1 ta) (InteractionVariable v2 tb) g i' ys
             Nothing -> Left "wrongly typed foldr"
         _ -> Left "non-list in foldr"
     op5 "foldl" v1 v2 f i xs = do
@@ -306,9 +306,9 @@ toExpr varmap accmap enummap = \case
       case lt of
         ListType ta -> do
           tb :=> i' <- go i
-          tb' :=> g <- toExpr (Map.insert v1 (Some (Variable v1 tb)) $ Map.insert v2 (Some (Variable v2 ta)) varmap) accmap enummap f
+          tb' :=> g <- toExpr (Map.insert v1 (Some (InteractionVariable v1 tb)) $ Map.insert v2 (Some (InteractionVariable v2 ta)) varmap) accmap enummap f
           withExprConstraints ta case geq tb tb' of
-            Just Refl -> Right $ tb :=> sFoldl (Variable v1 tb) (Variable v2 ta) g i' ys
+            Just Refl -> Right $ tb :=> sFoldl (InteractionVariable v1 tb) (InteractionVariable v2 ta) g i' ys
             Nothing -> Left "wrongly typed foldr"
         _ -> Left "non-list in foldl"
     -- "cardinality" is the only case that doesn't actually take 2 variables and 3 expressions;
@@ -416,7 +416,7 @@ fieldNames :: Map.Map String FieldAccessor -> AttrNameMap
 fieldNames accessors = Map.fromList
     [ ((Some t, path), nm)
     | (nm, FA t _ f) <- Map.toList accessors
-    , e <- [f $ Expr $ Var $ Variable "" t]
+    , e <- [f $ Expr $ Var $ InteractionVariable "" t]
     , let path = projections (view e)
     , not (null path) -- a structure with a single attr is that attr
     ]
@@ -435,7 +435,7 @@ errIfUnequalAccessors x@(FA tbig1 tsmall1 f1) (FA tbig2 tsmall2 f2) = case geq t
   Nothing -> error "different expected types for the same field accessor"
   Just Refl -> case geq tsmall1 tsmall2 of
     Nothing -> error "different resulting types for the same field accessor"
-    Just Refl -> let v = Variable "foo" tbig1 in if f1 (sVar v) == f2 (sVar v) then x else error "different functions for the same field accessor"
+    Just Refl -> let v = InteractionVariable "foo" tbig1 in if f1 (sVar v) == f2 (sVar v) then x else error "different functions for the same field accessor"
 
 errIfUnequalEnums :: Some Expr -> Some Expr -> Some Expr
 errIfUnequalEnums (Some a) (Some b) = withExprConstraints a $ withExprConstraints b $ case geq (typeOf' a) (typeOf' b) of
@@ -517,10 +517,10 @@ instance JSON.FromJSON STSJsonFormat where
 
 -- STS elements builders
 
-buildVarMap :: Map.Map String VarDefJson -> Either String (VarMap, AccessorMap, EnumMap, AttrNameMap)
-buildVarMap defs = do
+buildVarMap :: (forall t. String -> Type t -> Variable t) -> Map.Map String VarDefJson -> Either String (VarMap, AccessorMap, EnumMap, AttrNameMap)
+buildVarMap varconstructor defs = do
   (varmap, unzip3 -> (accessorss, enumss, fieldss)) <- unzip <$> forM (Map.toList defs)
-    (\(name, VarDefJson (Some t') accessors enums fields) -> return ((name, Some $ Variable name t'), (accessors, enums, fields)))
+    (\(name, VarDefJson (Some t') accessors enums fields) -> return ((name, Some $ varconstructor name t'), (accessors, enums, fields)))
   let accessors = Map.unionsWith errIfUnequalAccessors accessorss
   let enums = Map.unionsWith errIfUnequalEnums enumss
   let varmap' = Map.fromList varmap
@@ -658,8 +658,8 @@ type STSParseResult = (String, IOSTS FreeLattice String String String, Map.Map S
 
 convertSTSJson :: STSJsonFormat -> Either String STSParseResult
 convertSTSJson json = do
-    (locVarMap, accessors1, enums1, fields1) <- buildVarMap (stsJsonLocVars json)
-    (paramMap, accessors2, enums2, fields2)  <- buildVarMap (stsJsonParams json)
+    (locVarMap, accessors1, enums1, fields1) <- buildVarMap LocationVariable    (stsJsonLocVars json)
+    (paramMap, accessors2, enums2, fields2)  <- buildVarMap InteractionVariable (stsJsonParams json)
     let accMap = accessors1 <> accessors2
     let enums = enums1 <> enums2
     initVal    <- buildValuation locVarMap (stsJsonInitValuation json) enums

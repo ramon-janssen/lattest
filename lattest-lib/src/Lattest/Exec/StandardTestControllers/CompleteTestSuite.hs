@@ -314,7 +314,7 @@ prettyPrintInputCoverage enums fields icr = unlines $ concat
     grouped = Map.fromListWith (Map.unionWith (<>))
         [ (gate', Map.singleton guard [(varName v, prettyVal enums fields <$> Set.toList vals)]) | ICK gate' guard v :=> ICV _ vals <- DMap.toList icr ]
 
-observeInputCoverage :: (Show i, Ord i, Ord o, STSFoo it loc i o i o', M it ~ FreeLattice) => TestObserver it loc i o (InputCoverageReport i) (InputCoverageReport i)
+observeInputCoverage :: (Show i, STSFoo it loc i o i o', M it ~ FreeLattice) => TestObserver it loc i o (InputCoverageReport i) (InputCoverageReport i)
 observeInputCoverage = observer mempty update pure
   where
     update icr _ (GateValue (Out _) _) _ = pure icr

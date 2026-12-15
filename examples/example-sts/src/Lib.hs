@@ -18,8 +18,8 @@ import qualified Data.Dependent.Map as DMap
 import qualified Data.Map as Map
 
 pvar, xvar :: Variable Double
-pvar = Variable "p" FloatType
-xvar = Variable "x" FloatType
+pvar = InteractionVariable "p" FloatType
+xvar = LocationVariable "x" FloatType
 
 stsExample :: IOSTS Det Double String String
 stsExample =

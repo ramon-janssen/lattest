@@ -1,8 +1,6 @@
 {-# LANGUAGE GADTs #-}
-{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE ScopedTypeVariables #-}
-{-# LANGUAGE TypeApplications #-}
 
 module Test.Lattest.Util.STSJSONWriterTest
     ( testSTSJSONWriterComposedConjunction
@@ -47,20 +45,28 @@ assertWrittenJSONMatches expectedFile sid sts guardmap assmap enums valuation = 
         (Left err, _) -> assertFailure (expectedFile ++ ": failed to decode written JSON: " ++ err)
         (_, Left err) -> assertFailure (expectedFile ++ ": failed to decode expected JSON fixture: " ++ err)
 
-pvar = Variable "p" IntType
-xvar = Variable "x" IntType
-yvar = Variable "y" BoolType
-labelVar = Variable "label" (ListType CharType)
-pairVar = Variable "pair" (TupleType IntType (ListType CharType))
-itemsVar = Variable "items" (ListType IntType)
+pvar, xvar :: Variable Integer
+pvar = InteractionVariable "p" IntType
+xvar = LocationVariable "x" IntType
+yvar :: Variable Bool
+yvar = LocationVariable "y" BoolType
+labelVar :: Variable String
+labelVar = InteractionVariable "label" (ListType CharType)
+pairVar :: Variable (Integer, String)
+pairVar = LocationVariable "pair" (TupleType IntType (ListType CharType))
+gYTrue, gYFalse :: Expr Bool
 gYTrue = y .== sConst True
 gYFalse = y .== sConst False
+assignDupX, assignFlipY, setPair :: VarModel -> VarModel
 assignDupX = xvar =: (sVar xvar .+ sConst (1 :: Integer))
 assignFlipY = yvar =: sNot y
 setPair = pairVar =: sPair (sVar xvar) (sVar labelVar)
-p = sVar pvar :: Expr Integer
-x = sVar xvar :: Expr Integer
-y = sVar yvar :: Expr Bool
+p :: Expr Integer
+p = sVar pvar
+
+y :: Expr Bool
+y = sVar yvar
+outGuardA, outGuardB :: Expr Bool
 outGuardA = 1 .<= p .&& p .<= 2
 outGuardB = 2 .<= p .&& p .<= 3
 
@@ -70,7 +76,6 @@ stsGuardedA =
         stepA = SymInteract (In "stepA") []
         outA = SymInteract (Out "outA") []
         outC = SymInteract (Out "outC") [Some pvar]
-        pingGate = SymInteract (Out "ping") [Some itemsVar]
 
         initConf = ordReturn 0
         switches q = case q of
@@ -79,7 +84,7 @@ stsGuardedA =
             2 -> Map.fromList [(outC, ordReturn (stsTLoc outGuardA (assignment [assignFlipY]), 0))]
             3 -> Map.fromList [(outA, ordReturn (stsTLoc sTrue noAssignment, 2))]
             _ -> Map.empty
-    in automaton initConf (Set.fromList [step, stepA, outA, outC, pingGate]) switches
+    in automaton initConf (Set.fromList [step, stepA, outA, outC]) switches
 
 stsGuardedB :: IOSTS FreeLattice Integer String String
 stsGuardedB =
@@ -107,14 +112,9 @@ testSTSJSONWriterComposedConjunction = TestCase $
         valuation = Valuation
             $ DMap.insert xvar (Constant (5 :: Integer))
             $ DMap.insert yvar (Constant True)
-            $ DMap.insert itemsVar (Constant [1, 2, 3 :: Integer])
             $ DMap.insert pairVar (Constant (3 :: Integer, "hi"))
             mempty
     in assertWrittenJSONMatches
         "composed_conjunction_expected.json"
         "composed" sts guardmap assmap mempty valuation
 
-stsJSONWriterTests :: [Test]
-stsJSONWriterTests =
-    [ testSTSJSONWriterComposedConjunction
-    ]

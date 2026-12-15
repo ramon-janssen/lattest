@@ -15,7 +15,7 @@
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE TypeOperators #-}
 {-# LANGUAGE UndecidableInstances #-}
-{-# OPTIONS_GHC -Wno-redundant-constraints #-}
+{- HLINT ignore "Redundant if" -}
 
 {-|
     This module contains the definitions and interpretations of automata models.
@@ -96,11 +96,13 @@ import Data.Set (Set)
 import qualified Data.Set as Set
 
 import GHC.Stack(CallStack,callStack, HasCallStack)
-import Lattest.Model.Symbolic.Expr(Valuation(..), VarModel, Variable(..),Expr(..), eval, constType, varType, substConst, assignedExpr, Constant(..), assignValues, insertIntoValuation, constType, withExprConstraints)
+import Lattest.Model.Symbolic.Expr(Valuation(..), VarModel, Variable(..),Expr(..), eval, constType, varType, substConst, assignedExpr, Constant(..), assignValues, constType, withExprConstraints)
 import Data.Some (Some (..))
 import Data.EqP (EqP(..))
 import qualified Data.Dependent.Map as DMap
-import Lattest.Model.Symbolic.Internal.ExprDefs (fromConst)
+import Lattest.Model.Symbolic.Internal.ExprDefs (fromConst, isLocationVar)
+import Lattest.Model.Symbolic.Internal.ExprImpls (insertIntoValuation')
+
 import Data.Kind (Type)
 import Data.Type.Equality ((:~:)(..))
 import Data.GADT.Compare (GEq(..))
@@ -295,7 +297,7 @@ after aut act = runIdentity $ afterInternal takeTransitionId fmapId aut act
 class (tdest ~ Tdest it) => IOAfter it loc i o tdest where
     ioAfter :: AutIntrpr it loc i o -> Act it i o -> IO (AutIntrpr it loc i o)
 
-instance (After it loc i o, Tdest it ~ (), Intrpr it) => IOAfter it loc i o () where
+instance (After it loc i o, Tdest it ~ ()) => IOAfter it loc i o () where
     ioAfter aut act = return $ after aut act
 
 instance (StepSemantics it loc i o tdest, IOTransitionSemantics it loc i o (Act it i o), BooleanConfiguration (M it), Ord (T it i o), BM.OrdTraversable (M it), Tdest it ~ STStdest, Intrpr it)
@@ -411,7 +413,7 @@ specifiedMenu aut = [act | act <- actionMenu $ syntacticAutomaton aut, isSpecifi
 instance TransitionMapping act act where
     asTransition _ = Just
 
-instance (Ord loc, Ord act, Completable act, act ~ IOAct i o, act ~ Act it i o, LTSFoo it loc i o) => TransitionSemantics it loc i o (IOAct i o)
+instance (Ord loc, Ord act, act ~ IOAct i o, act ~ Act it i o, LTSFoo it loc i o) => TransitionSemantics it loc i o (IOAct i o)
 
 instance FiniteMenu act act where
     asActions t = [t]
@@ -420,7 +422,7 @@ instance FiniteMenu act act where
 instance Ord q => StateSemantics q q where
     asLoc = id
 
-instance (TransitionSemantics it loc i o (Act it i o), BoundedMonad (M it), LTSFoo it loc i o)
+instance (BoundedMonad (M it), LTSFoo it loc i o)
         => StepSemantics it loc i o () where
     move _ _ _ = BM.ordReturn
 
@@ -558,13 +560,14 @@ instance (BoundedMonad (M it), STSFoo it loc i o i' o') => StepSemantics it loc 
 buildGateValuation :: [Some Variable] -> [Some Constant] -> Valuation
 buildGateValuation gateVars gateVals = assignValues
   $ (\(Some gateVar, Some gateVal) m
-    -> insertIntoValuation
+    -> insertIntoValuation'
         gateVar
         (case geq (varType gateVar) (constType gateVal) of
                                       Just Refl -> gateVal
                                       _ -> error "type mismatch")
         m)
     <$> zip gateVars gateVals
+
 evalVal :: Valuation -> Expr t -> Constant t
 evalVal valuation e = case eval $ substConst valuation e of
     Right v -> withExprConstraints e $ Constant v
@@ -581,7 +584,7 @@ instance (Ord loc, Ord i, Ord o, STSFoo it loc i o i o) => IOTransitionSemantics
 --------------------
 -- STS quiescence --
 --------------------
-instance (Ord loc, Ord i, Ord o, Show i, Show o, Show loc, STSFoo it loc i o i (Suspended o)) => IOTransitionSemantics it loc i o (IOSuspGateValue i o) where
+instance (Ord loc, Ord i, Ord o, STSFoo it loc i o i (Suspended o)) => IOTransitionSemantics it loc i o (IOSuspGateValue i o) where
     -- TODO this takeTransition only detects plain 'forbidden', not if hidden in e.g. symbolic locations
     ioTakeTransition (IntrpState loc stateVal) alph (GateValue (Out Quiescence) vs) m
      | null vs = do
@@ -590,12 +593,12 @@ instance (Ord loc, Ord i, Ord o, Show i, Show o, Show loc, STSFoo it loc i o i (
      | otherwise = error $ "Quiescence transition with values encountered: " <> show vs
     ioTakeTransition q alph act m = return $ takeTransition' q alph (fromSuspended <$> act) m where
       -- this is a copy-paste from takeTransition, but with a slightly different type: because 'Act it' is IOSuspGateValue, we can't just call takeTransition with an IOGateValue.
-      takeTransition' :: (BoundedMonad (M it)) => Q it loc -> Set (T it i o) -> IOGateValue i o -> (T it i o -> M it (Tdest it, loc)) -> Move (M it) (T it i o) (Tdest it) loc
+      takeTransition' :: Q it loc -> Set (T it i o) -> IOGateValue i o -> (T it i o -> M it (Tdest it, loc)) -> Move (M it) (T it i o) (Tdest it) loc
       takeTransition' q' alph' act' trans' = case asTransition alph' act' of
           Nothing -> LocationMove $ BM.ordReturn $ asLoc q'
           Just t -> TransitionMove (t, trans' t)
 
-hasSymbolicQuiescence :: (BoundedTraversable m, BooleanConfiguration m, Show i, Show o, Show loc) => Valuation -> Map (IOSymInteract i o) (m (STStdest, loc)) -> IO Bool
+hasSymbolicQuiescence :: (BoundedTraversable m, BooleanConfiguration m) => Valuation -> Map (IOSymInteract i o) (m (STStdest, loc)) -> IO Bool
 hasSymbolicQuiescence stateVal m = do
     let syntacticallySpecifiedOutputs = filter (isOutputInteract . fst &&& not . isForbidden . snd) (Map.toList m)
         -- whether or not quiescence is allowed is decided per atom, not on the formula.
@@ -632,7 +635,7 @@ instance (Ord loc, Ord i, Ord o, STSFoo it loc i o (InputAttempt i) o) => IOTran
     coerceIO = const
   ioTakeTransition q alph gateValue m = return $ takeTransition' q alph (fromInputAttempt <$> gateValue) m where
       -- this is a copy-paste from takeTransition, but with a slightly different type: because 'Act it' is IFGateValue, we can't just call takeTransition with an IOGateValue.
-      takeTransition' :: (BoundedMonad (M it)) => Q it loc -> Set (T it i o) -> IOGateValue i o -> (T it i o -> M it (Tdest it, loc)) -> Move (M it) (T it i o) (Tdest it) loc
+      takeTransition' :: Q it loc -> Set (T it i o) -> IOGateValue i o -> (T it i o -> M it (Tdest it, loc)) -> Move (M it) (T it i o) (Tdest it) loc
       takeTransition' q' alph' act' trans' = case asTransition alph' act' of
           Nothing -> LocationMove $ BM.ordReturn $ asLoc q'
           Just t -> TransitionMove (t, trans' t)
@@ -640,7 +643,7 @@ instance (Ord loc, Ord i, Ord o, STSFoo it loc i o (InputAttempt i) o) => IOTran
 ------------------------------------
 -- STS input-failure + quiescence --
 ------------------------------------
-instance (Ord loc, Ord i, Ord o, Show i, Show o, Show loc, STSFoo it loc i o (InputAttempt i) (Suspended o)) => IOTransitionSemantics it loc i o (SuspendedIFGateValue i o) where
+instance (Ord loc, Ord i, Ord o, STSFoo it loc i o (InputAttempt i) (Suspended o)) => IOTransitionSemantics it loc i o (SuspendedIFGateValue i o) where
     ioTakeTransition (IntrpState loc stateVal) alph (GateValue (Out Quiescence) _) m = do
         qui <- hasSymbolicQuiescence stateVal (Map.fromSet m alph)
         return $ LocationMove $ if qui then BM.ordReturn loc else forbidden
@@ -662,7 +665,7 @@ instance (Ord loc, Ord i, Ord o, Show i, Show o, Show loc, STSFoo it loc i o (In
         coerceIO = const
     ioTakeTransition q alph gateValue m = return $ takeTransition' q alph (fromSuspendedInputAttempt <$> gateValue) m where
       -- this is a copy-paste from takeTransition, but with a slightly different type: because 'Act it' is SuspendedIFGateValue, we can't just call takeTransition with an IOGateValue.
-      takeTransition' :: (BoundedMonad (M it)) => Q it loc -> Set (T it i o) -> IOGateValue i o -> (T it i o -> M it (Tdest it, loc)) -> Move (M it) (T it i o) (Tdest it) loc
+      takeTransition' :: Q it loc -> Set (T it i o) -> IOGateValue i o -> (T it i o -> M it (Tdest it, loc)) -> Move (M it) (T it i o) (Tdest it) loc
       takeTransition' q' alph' act' trans' = case asTransition alph' act' of
           Nothing -> LocationMove $ BM.ordReturn $ asLoc q'
           Just t -> TransitionMove (t, trans' t)
@@ -723,9 +726,15 @@ prettyPrintIntrp intrp = "current state configuration: " ++ printStateConf ++ "\
 sanityCheckLTS :: (Show loc, Show i, Show o, Show (M it (tdest, loc)), BM.BoundedConfiguration (M it), Ord loc, Foldable (M it), T it i o ~ IOAct i o, tdest ~ Tdest it)
             => AutIntrpr it loc i o -> Bool
 sanityCheckLTS = sanityCheckInternal isInput
-sanityCheckSTS :: (Show loc, Show i, Show o, Show (M it (tdest, loc)), BM.BoundedConfiguration (M it), Ord loc, Foldable (M it), T it i o ~ IOSymInteract i o, tdest ~ Tdest it)
+sanityCheckSTS :: (Show loc, Show i, Show o, STSFoo it loc i o i' o')
             => AutIntrpr it loc i o -> Bool
-sanityCheckSTS = sanityCheckInternal isInputInteract
+sanityCheckSTS intrpr = sanityCheckInternal isInputInteract intrpr && initialOnlyLocation
+  where
+    initialOnlyLocation =
+      all (\(IntrpState _ (Valuation m)) ->
+            all (\(Some v) -> if isLocationVar v then True else error $ "Variable " <> varName v <> " is initialized, but it is an InteractionVariable.")
+                $ DMap.keys m)
+          $ stateConf intrpr
 sanityCheckInternal :: (Show loc, Show t, Show ((M it) (tdest, loc)), BM.BoundedConfiguration (M it), Ord loc, Foldable (M it), tdest ~ Tdest it, t ~ T it i o)
             => (t -> Bool) -> AutIntrpr it loc i o -> Bool
 sanityCheckInternal isIn intrpr = noInputToForbidden && noOutputToUnderspecified

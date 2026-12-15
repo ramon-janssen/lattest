@@ -22,12 +22,14 @@ See LICENSE in the parent Symbolic folder.
 {-# LANGUAGE UndecidableInstances #-}
 {-# LANGUAGE ViewPatterns #-}
 {-# OPTIONS_GHC -Wno-redundant-constraints #-}
+{-# LANGUAGE PatternSynonyms #-}
 {- HLINT ignore "Use typeRep" -}
 
 module Lattest.Model.Symbolic.Internal.ExprDefs
 ( ExprView(..)
 , Expr(..)       -- for local usage only!
-, Variable(..)
+, Variable(LocationVariable, InteractionVariable, Variable, varType, varName)
+, isInteractVar, isLocationVar
 , Type(..)
 , Constant(..)
 , constType
@@ -390,11 +392,31 @@ instance ExprType () where
     typeOf _ = UnitType
     typeOf' _ = UnitType
 
-data Variable t = Variable {varName :: String, varType :: Type t} deriving (Eq, Ord)
+data Variable t = LocationVariable    {varName :: String, varType :: Type t}
+                | InteractionVariable {varName :: String, varType :: Type t}
+                deriving (Eq)
+{-# COMPLETE Variable #-}
+pattern Variable :: String -> Type t -> Variable t
+pattern Variable nm tp <- (\case
+  LocationVariable    x y -> (x, y)
+  InteractionVariable x y -> (x, y)
+      -> (nm, tp))
+isInteractVar, isLocationVar :: Variable t -> Bool
+isInteractVar InteractionVariable{} = True
+isInteractVar LocationVariable{} = False
+isLocationVar = not . isInteractVar
+
+instance Ord (Variable t) where -- custom ord instance that nearly mimics what 'data Variable t = Variable String (Type t)' would do
+  compare x@(Variable n1 t1) y@(Variable n2 t2) = case compare (n1,t1) (n2,t2) of
+    EQ -> case (x,y) of
+      (LocationVariable{}, InteractionVariable{}) -> LT
+      (InteractionVariable{}, LocationVariable{}) -> GT
+      _ -> EQ
+    o -> o
 instance GEq Variable where
-  geq (Variable lname ltype) (Variable rname rtype)
-    | lname == rname
-    , Just Refl <- ltype `geq` rtype
+  geq x@(Variable _ ltype) y@(Variable _ rtype)
+    | Just Refl <- ltype `geq` rtype
+    , x == y
     = Just Refl
     | otherwise = Nothing
 instance GCompare Variable where

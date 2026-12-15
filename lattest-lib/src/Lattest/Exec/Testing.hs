@@ -35,9 +35,9 @@ runExperiment,
     Specific form of experiments, in which an automaton specification model describes the intended behaviour that the system under
     test should adhere to, and the test controller sends inputs to observe whether the system under test actually conforms to that
     specification model.
-    
+
     This is also known as /Model based testing/, see e.g.
-    
+
     * [/Jan Tretmans/, Model based testing with labelled transition systems (Formal Methods and Testing), 2008](https://repository.ubn.ru.nl/bitstream/handle/2066/72680/72680.pdf)
 -}
 TestController(..),
@@ -50,8 +50,8 @@ InconclusiveReason(..)
 )
 where
 
-import Lattest.Model.Alphabet(TestChoice)
 import Lattest.Model.Automaton ( StepSemantics,StepSemantics, AutIntrpr, After, IOAfter, ioAfter, stateConf, AutomatonException, STStdest, Act, Q, Tdest, Intrpr (..))
+import Lattest.Model.Alphabet(TestChoice)
 import Lattest.Model.BoundedMonad(isConclusive, isForbidden)
 import Lattest.Adapter.Adapter(Adapter(..), send, tryObserve)
 

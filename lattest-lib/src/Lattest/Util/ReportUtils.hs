@@ -90,7 +90,7 @@ prettyTrace = map prettyOut
 {-|
     Append the given offline test to the given file as its pretty printed trace and verdict.
 -}
-appendTestTrace :: (STSFoo it loc i o i o, Show loc, Ord i, Ord o, IOAfter it loc i o (Tdest it), StepSemantics it loc i o STStdest, Show i, Show o, Show r)
+appendTestTrace :: (STSFoo it loc i o i o, Show loc, IOAfter it loc i o (Tdest it), StepSemantics it loc i o STStdest, Show i, Show o, Show r)
     => FilePath
     -> AutIntrpr it loc i o
     -> OfflineTests i o r
