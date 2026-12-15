@@ -1,4 +1,6 @@
 {-# LANGUAGE QuasiQuotes #-}
+{-# OPTIONS_GHC -Wno-unused-matches #-}
+{-# OPTIONS_GHC -Wno-name-shadowing #-}
 
 module Test.Lattest.Util.STSJSONParserTest
     ( testSTSJSONParserNominal
@@ -56,7 +58,7 @@ testSTSJSONParserNominal = TestCase $ do
                 (Valuation $
                  DMap.insert (LocationVariable "counter" IntType)  (Constant 5) $
                  DMap.insert (LocationVariable "label" (ListType CharType)) (Constant "") $
-                 DMap.insert (LocationVariable "active" BoolType)  (Constant False) $
+                 DMap.insert (LocationVariable "active" BoolType)  (Constant False)
                  mempty)
                 valuation
             assertEqual "alphabet"

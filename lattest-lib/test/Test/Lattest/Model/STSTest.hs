@@ -6,6 +6,8 @@
 {-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
+{-# OPTIONS_GHC -Wno-name-shadowing #-}
+{-# OPTIONS_GHC -Wno-incomplete-patterns #-}
 
 module Test.Lattest.Model.STSTest (
     testSTSHappyFlow,
@@ -75,7 +77,19 @@ import Lattest.Exec.StandardTestControllers
 import Lattest.Exec.Testing(runSTSTester, Verdict(..), RunTester (..))
 import Lattest.Model.Automaton(after, AutIntrpr, stateConf,automaton,IntrpState(..),prettyPrintIntrp,stsTLoc,STStdest,alphabet,syntacticAutomaton,reachable)
 import Lattest.Model.StandardAutomata( interpretSTS,IOSTS, STSIntrp, interpretSTSQuiescentInputAttemptConcrete, sequentiallyAt, (|>), selfSequentiallyAt,CheckLoc(..), prependOutputChecks, (|>>), (//\\), (\\//), conjunctionAll, disjunctionAll, sequentiallyAtPruned, selfSequentiallyAtPruned, Pruned(..))
-import Lattest.Model.Alphabet(IOAct(..), Suspended(..), SuspendedIF, SuspendedIFGateValue, δ, SymInteract(..),GateValue(..), gateValueAsIOAct,toIOGateValue, InputAttempt(..), IOSymInteract)
+import Lattest.Model.Alphabet
+    ( IOAct(..),
+      Suspended(..),
+      SuspendedIF,
+      SuspendedIFGateValue,
+      δ,
+      SymInteract(..),
+      GateValue(..),
+      gateValueAsIOAct,
+      toIOGateValue,
+      InputAttempt(..),
+      IOSymInteract,
+      interactionVars )
 import Lattest.Model.BoundedMonad(Det, (/\), (\/), underspecified, forbidden, FreeLattice, atom, disjunction, isSpecified, isAllowed, specifiedness, Specifiedness(..), ordReturn, (<#>))
 import Reference.FreeLatticeSlow(FreeLatticeSlow(..))
 import Algebra.Lattice.Free(Free(..))
@@ -91,7 +105,6 @@ import qualified Data.Dependent.Map as DMap
 import Lattest.Exec.StandardTestControllers.CompleteTestSuite (randomCoveringTestSelector)
 import Test.Lattest.Util.STSTestUtils(pvar, qvar, xvar, stsExampleInitAssign, stsExampleInitAssignWith, getSTSIntrpState2, assertAfter)
 import Control.Monad (replicateM)
-import Lattest.Model.Alphabet (interactionVars)
  -- 'Var' would clash with 'Algebra.Lattice.Free.Var' used by prettySeTree
 
 stsExample :: IOSTS Det Integer String String
@@ -752,6 +765,7 @@ coffee = SymInteract (Out "coffee") []
 
 -- Interactions and STS for the branching tests, using the CNF lattice monad (FreeLattice).
 -- Input variants (unsatisfied guard -> underspecified/top) and output variants (unsatisfied guard -> forbidden/bottom).
+gateA,gateB,gateAo,gateBo :: SymInteract (IOAct String String)
 gateA = SymInteract (In "a") [Some pvar, Some qvar]
 gateB = SymInteract (In "b") [Some pvar, Some qvar]
 gateAo = SymInteract (Out "a") [Some pvar, Some qvar]
@@ -872,20 +886,20 @@ composedCoffeeMachineAssign = Valuation $ DMap.singleton xvar (Constant 0)
 composedCoffeeMachine :: IOSTS FreeLatticeSlow String String String
 composedCoffeeMachine =
     let initConf = ordReturn "a0" /\ ordReturn "b0" /\ ordReturn "c0" /\ ordReturn "d0":: FreeLatticeSlow String
-        asTransition = \q -> (stsTLoc sTrue noAssignment, q)
-        switches = \q -> case q of
+        switches = \case
             "a0" -> Map.fromList [(a, ordReturn (stsTLoc (x .>= 2) noAssignment, "a1"))]
-            "a1" -> Map.fromList [(tea, ordReturn (stsTLoc (p .== 2) $ noAssignment, "a2"))]
+            "a1" -> Map.fromList [(tea, ordReturn (stsTLoc (p .== 2) noAssignment, "a2"))]
             "b0" -> Map.fromList [(b, ordReturn (stsTLoc (x .>= p) $ assignment [xvar =: p], "b1"))] -- this one's tricky: in state b0, x was the amount of water still available. In state b1, it becomes the requested size of the coffee
-            "b1" -> Map.fromList [(espresso, ordReturn (stsTLoc (p .== x) $ noAssignment, "b2"))]
+            "b1" -> Map.fromList [(espresso, ordReturn (stsTLoc (p .== x) noAssignment, "b2"))]
             "c0" -> Map.fromList [(b, ordReturn (stsTLoc (x .>= p) noAssignment, "c1"))] -- guard duplicated from b0, so c0 (the milk aspect) does not accept an order that b0 would leave underspecified
-            "c1" -> Map.fromList [(espresso, ordReturn (stsTLoc (milk) $ noAssignment, "c2"))]
+            "c1" -> Map.fromList [(espresso, ordReturn (stsTLoc milk noAssignment, "c2"))]
             -- the a/b transitions duplicate a0/b0's guards, so d0 (the loop-back branch) does not accept an order that a0/b0 would leave underspecified
-            "d0" -> Map.fromList $ [(water, foldr (/\) underspecified [ordReturn (stsTLoc (x .< 10) $ assignment [xvar =: x .+ p], d) | d <- ["a0", "b0", "c0", "d0"]])] ++ [(a, ordReturn (stsTLoc (x .>= 2) noAssignment, "d1")), (b, ordReturn (stsTLoc (x .>= p) noAssignment, "d1"))]
+            "d0" -> Map.fromList $ (water, foldr (/\) underspecified [ordReturn (stsTLoc (x .< 10) $ assignment [xvar =: x .+ p], d) | d <- ["a0", "b0", "c0", "d0"]]) : [(a, ordReturn (stsTLoc (x .>= 2) noAssignment, "d1")), (b, ordReturn (stsTLoc (x .>= p) noAssignment, "d1"))]
             "d1" -> Map.fromList [(output, ordReturn (stsTLoc sTrue $ assignment [xvar =: x .- p], "d2")) | output <- [tea, espresso]]
             "d2" -> Map.fromList [(take, asTransition <#> initConf)]
             -- terminal locations (a2, b2, c2): map every interaction explicitly to unspecified
             _ -> Map.fromList [(gate, underspecified) | gate <- [water, a, b, tea, espresso, take]]
+        asTransition q = (stsTLoc sTrue noAssignment, q)
     in automaton initConf (Set.fromList [water,a,b,tea,espresso,take]) switches
 composedCoffeeMachineIntrpr :: STSIntrp FreeLatticeSlow String (IOAct String String)
 composedCoffeeMachineIntrpr = interpretSTS composedCoffeeMachine composedCoffeeMachineAssign
@@ -958,7 +972,7 @@ testComposedPathCondition regenerate = TestCase $ goldenAssert
     where
     alph = Set.toList $ alphabet $ syntacticAutomaton composedCoffeeMachineIntrpr
     -- all traces over the alphabet up to length 3 (sequence . replicate n = all n-length combinations)
-    traces = concatMap (\n -> replicateM n alph) [0 .. 3 :: Int]
+    traces = concatMap (`replicateM` alph) [0 .. 3 :: Int]
     render tr = unlines
         [ "=== " ++ show tr ++ " ==="
         , "specified: " ++ show (interactsToSpecifiedCondition composedCoffeeMachineIntrpr tr)
@@ -980,7 +994,7 @@ traceValuation steps = Valuation $ DMap.unions $ zipWith stepConstMap [0..] step
     stepConstMap :: Int -> ConcreteStep -> DMap.DMap Variable Constant
     stepConstMap n (SymInteract _ vars, vals) = DMap.fromList $ zipWith (\(Some var) (Some (Constant val)) -> case typeOf val of
       (t :: Type t) -> has @ExprType var $ case geq (typeOf' var) t of
-        Just r@Refl -> indexVar n var :=> withExprConstraints t (Constant @t val)) vars vals
+        Just Refl -> indexVar n var :=> withExprConstraints t (Constant @t val)) vars vals
     indexVar 0 var = var
     indexVar n (LocationVariable name t) = LocationVariable (name ++ "_" ++ show n) t
     indexVar n (InteractionVariable name t) = InteractionVariable (name ++ "_" ++ show n) t
@@ -1164,7 +1178,7 @@ stsExampleFL =
         okGuard = x .== p
         coffeeGuard = x .>= 15
         initConf = ordReturn 0
-        switches = \q -> case q of
+        switches = \case
             0 -> Map.fromList [(water, ordReturn (stsTLoc waterGuard waterAssign, 1)),
                                 (coffee, ordReturn (stsTLoc coffeeGuard noAssignment, 2))]
             1 -> Map.fromList [(ok, ordReturn (stsTLoc okGuard noAssignment, 0))]
@@ -1813,8 +1827,7 @@ testDisjunctionAllGuardedSTS = TestCase $ do
 
 stsTriangle0 :: IOSTS FreeLattice Integer String String
 stsTriangle0 =
-    let p = sVar pvar :: Expr Integer
-        outA = SymInteract (Out "outA") []
+    let outA = SymInteract (Out "outA") []
         outB = SymInteract (Out "outB") []
         outC = SymInteract (Out "outC") []
         initConf = ordReturn 0
@@ -1827,8 +1840,7 @@ stsTriangle0 =
 
 stsTriangle1 :: IOSTS FreeLattice Integer String String
 stsTriangle1 =
-    let p = sVar pvar :: Expr Integer
-        outA = SymInteract (Out "outA") []
+    let outA = SymInteract (Out "outA") []
         outB = SymInteract (Out "outB") []
         outC = SymInteract (Out "outC") []
         initConf = ordReturn 1
@@ -1847,7 +1859,6 @@ stsDisjAllTri = interpretSTS (disjunctionAll [("tri0", stsTriangle0), ("tri1", s
 
 testPrintTriDisj :: Test
 testPrintTriDisj = TestCase $ do
-    let model = (interpretSTS stsTriangle0 stsExampleInitAssign)
     assertBool failureMessageDA (expectedDA == actualDA)
     assertBool failureMessageD (expectedD == actualD)
         where
@@ -1906,8 +1917,7 @@ transitions:
 
 stsTriangle1or2 :: IOSTS FreeLattice Integer String String
 stsTriangle1or2 =
-    let p = sVar pvar :: Expr Integer
-        outA = SymInteract (Out "outA") []
+    let outA = SymInteract (Out "outA") []
         outB = SymInteract (Out "outB") []
         outC = SymInteract (Out "outC") []
         initConf = ordReturn 1 \/ ordReturn 2
@@ -1929,6 +1939,7 @@ testErrorDisjOfSTSWithMultpInitStates = TestCase $
 -- prependOutputChecks
 -----------------------------------
 
+startGate,o1Gate,o2Gate,resetGate :: SymInteract (IOAct String String)
 startGate = SymInteract (In "start") []
 o1Gate = SymInteract (Out "o1") []
 o2Gate = SymInteract (Out "o2") [Some pvar]

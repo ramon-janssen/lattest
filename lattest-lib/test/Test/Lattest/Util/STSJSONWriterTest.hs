@@ -104,7 +104,7 @@ stsGuardedB =
 
 testSTSJSONWriterComposedConjunction :: Test
 testSTSJSONWriterComposedConjunction = TestCase $
-    let sts = conjunctionAll [("A", stsGuardedA), ("B", stsGuardedB)]
+    let sts = conjunctionAll [("A" :: String, stsGuardedA), ("B", stsGuardedB)]
         guardmap = Map.fromList [(outGuardA, "GA"), (gYFalse, "YTrue"), (outGuardB, "GB"), (gYTrue, "YFalse"), (sTrue, "True")]
         assmap = Map.fromList
             [ (assignment [assignFlipY], "Flip"), (assignment [assignDupX], "Dup"), (assignment [setPair], "Pair")
