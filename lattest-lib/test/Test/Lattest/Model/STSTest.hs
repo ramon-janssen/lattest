@@ -91,6 +91,7 @@ import qualified Data.Dependent.Map as DMap
 import Lattest.Exec.StandardTestControllers.CompleteTestSuite (randomCoveringTestSelector)
 import Test.Lattest.Util.STSTestUtils(pvar, qvar, xvar, stsExampleInitAssign, stsExampleInitAssignWith, getSTSIntrpState2, assertAfter)
 import Control.Monad (replicateM)
+import Lattest.Model.Alphabet (interactionVars)
  -- 'Var' would clash with 'Algebra.Lattice.Free.Var' used by prettySeTree
 
 stsExample :: IOSTS Det Integer String String
@@ -115,7 +116,7 @@ stsExampleIntrpr :: STSIntrp Det Integer (IOAct String String)
 stsExampleIntrpr = interpretSTS stsExample stsExampleInitAssign
 
 getSTSIntrpState :: Integer ->  Integer -> Det (IntrpState Integer)
-getSTSIntrpState loc val = pure $ IntrpState loc $ Valuation $ DMap.singleton (Variable "x" IntType) (Constant val)
+getSTSIntrpState loc val = pure $ IntrpState loc $ Valuation $ DMap.singleton (LocationVariable "x" IntType) (Constant val)
 
 testSTSHappyFlow :: Test
 testSTSHappyFlow = TestCase $ do
@@ -128,13 +129,13 @@ testSTSHappyFlow = TestCase $ do
     return ()
 
 pvar' :: Variable [Integer]
-pvar' = Variable "p" $ ListType IntType
+pvar' = InteractionVariable "p" $ ListType IntType
 xvar' :: Variable [[Integer]]
-xvar' = Variable "x" $ ListType $ ListType IntType
+xvar' = LocationVariable "x" $ ListType $ ListType IntType
 mapvar1 :: Variable [Integer]
-mapvar1 = Variable "map1" $ ListType IntType
+mapvar1 = InteractionVariable "map1" $ ListType IntType
 mapvar2 :: Variable Integer
-mapvar2 = Variable "map2" IntType
+mapvar2 = InteractionVariable "map2" IntType
 
 stsExampleInitAssign' :: Valuation
 stsExampleInitAssign' = Valuation $ DMap.singleton xvar' (Constant [[1,2,3],[4,5,6]])
@@ -161,7 +162,7 @@ stsExampleIntrpr' :: STSIntrp Det Integer (IOAct String String)
 stsExampleIntrpr' = interpretSTS stsExample' stsExampleInitAssign'
 
 getSTSIntrpState'' :: Integer -> [[Integer]] -> Det (IntrpState Integer)
-getSTSIntrpState'' loc val = pure $ IntrpState loc $ Valuation $ DMap.singleton (Variable "x" $ ListType $ ListType IntType) (Constant val)
+getSTSIntrpState'' loc val = pure $ IntrpState loc $ Valuation $ DMap.singleton (LocationVariable "x" $ ListType $ ListType IntType) (Constant val)
 
 testSTSHappyFlowLists :: Test
 testSTSHappyFlowLists = TestCase $ do
@@ -311,9 +312,9 @@ testSTSTestSelection = TestCase $ do
       | otherwise = error $ "wrong gatevalue: " <> show gv
 
 pvarf :: Variable Double
-pvarf = Variable "p" FloatType
+pvarf = InteractionVariable "p" FloatType
 xvarf :: Variable Double
-xvarf = Variable "x" FloatType
+xvarf = LocationVariable "x" FloatType
 
 stsExampleInitAssignFloat :: Valuation
 stsExampleInitAssignFloat = Valuation $ DMap.singleton xvarf (Constant 0.0)
@@ -341,7 +342,7 @@ stsExampleIntrprFloat :: STSIntrp FreeLattice Integer (IOAct String String)
 stsExampleIntrprFloat = interpretSTS stsExampleFloat stsExampleInitAssignFloat
 
 getSTSIntrpStateFloat :: Integer -> Double -> FreeLattice (IntrpState Integer)
-getSTSIntrpStateFloat loc val = disjunction [IntrpState loc $ Valuation $ DMap.singleton (Variable "x" FloatType) (Constant val)]
+getSTSIntrpStateFloat loc val = disjunction [IntrpState loc $ Valuation $ DMap.singleton (LocationVariable "x" FloatType) (Constant val)]
 
 testSTSHappyFlowFloat :: Test
 testSTSHappyFlowFloat = TestCase $ do
@@ -680,9 +681,9 @@ testLatticeSTSUnimplementable testName splitFirst = TestCase $ do
 data Divisibility = Prime | Divisible deriving (Eq, Ord, Show)
 
 ivar :: Variable Integer
-ivar = Variable "i" IntType
+ivar = LocationVariable "i" IntType
 jvar :: Variable Integer
-jvar = Variable "j" IntType
+jvar = InteractionVariable "j" IntType
 
 guardedInputSTS :: IOSTS Det Bool Divisibility ()
 guardedInputSTS =
@@ -855,7 +856,7 @@ treeSTS =
     in automaton (ordReturn 0 :: FreeLattice Integer) (Set.fromList [inGate "a", outGate "x"]) switches
 
 milkvar :: Variable Bool
-milkvar = Variable "milk" BoolType
+milkvar = InteractionVariable "milk" BoolType
 milk :: Expr Bool
 milk = sVar milkvar
 a,b,tea,espresso,take :: SymInteract (IOAct String String)
@@ -981,7 +982,8 @@ traceValuation steps = Valuation $ DMap.unions $ zipWith stepConstMap [0..] step
       (t :: Type t) -> has @ExprType var $ case geq (typeOf' var) t of
         Just r@Refl -> indexVar n var :=> withExprConstraints t (Constant @t val)) vars vals
     indexVar 0 var = var
-    indexVar n (Variable name t) = Variable (name ++ "_" ++ show n) t
+    indexVar n (LocationVariable name t) = LocationVariable (name ++ "_" ++ show n) t
+    indexVar n (InteractionVariable name t) = InteractionVariable (name ++ "_" ++ show n) t
 
 testConcreteTraceSpecifiedAllowedCorrespondence :: Test
 testConcreteTraceSpecifiedAllowedCorrespondence = TestList
@@ -1045,8 +1047,8 @@ genConcreteTrace intrpr = do
     let alph = Set.toList $ alphabet $ syntacticAutomaton intrpr
     len <- choose (0, 4)
     vectorOf len $ do
-        interaction@(SymInteract _ vars) <- elements alph
-        vals <- traverse (\(Some v) -> Some <$> genConstantForType v) vars
+        interaction <- elements alph
+        vals <- traverse (\(Some v) -> Some <$> genConstantForType v) $ interactionVars interaction
         return (interaction, vals)
 
 -- -- | The correspondence property (see 'testConcreteTraceSpecifiedAllowedCorrespondence' for the full explanation),
@@ -1135,7 +1137,7 @@ stsConjOfDifferentVals =
     in automaton (ordReturn 0 :: FreeLattice Integer) (Set.fromList [outGate "x"]) switches
 
 getSTSIntrpState' :: Integer ->  Integer -> FreeLattice (IntrpState Integer)
-getSTSIntrpState' loc val = ordReturn $ IntrpState loc $ Valuation $ DMap.singleton (Variable "x" IntType) (Constant val)
+getSTSIntrpState' loc val = ordReturn $ IntrpState loc $ Valuation $ DMap.singleton (LocationVariable "x" IntType) (Constant val)
 
 stsConjOfDifferentValsIntrpr :: STSIntrp FreeLattice Integer (IOAct String String)
 stsConjOfDifferentValsIntrpr = interpretSTS treeSTS branchInitAssign
@@ -1228,7 +1230,7 @@ prunedTransitions1 :: [Pruned Integer Integer (IOSymInteract String String)]
 (stsCoffeeTreeComposed1, prunedTransitions1) = sequentiallyAtPruned (interpretSTS stsCoffeeTree (stsExampleInitAssignWith 1)) [3,4,5] stsCoffeeTree
 
 getSTSIntrpStateEither :: Either Integer Integer -> Integer -> FreeLattice (IntrpState (Either Integer Integer))
-getSTSIntrpStateEither loc val = ordReturn $ IntrpState loc $ Valuation $ DMap.singleton (Variable "x" IntType) (Constant val)
+getSTSIntrpStateEither loc val = ordReturn $ IntrpState loc $ Valuation $ DMap.singleton (LocationVariable "x" IntType) (Constant val)
 
 testPrintSeqCompSTS :: Test
 testPrintSeqCompSTS = TestCase $ assertBool failureMessage (expected == actual)
@@ -1754,7 +1756,7 @@ stsGuardedC =
     in automaton initConf (Set.fromList [step, stepC, outA, outD, outC]) switches
 
 getSTSIntrpStateLabeled :: String -> Integer -> Integer -> FreeLattice (IntrpState (String, Integer))
-getSTSIntrpStateLabeled k loc val = ordReturn $ IntrpState (k, loc) $ Valuation $ DMap.singleton (Variable "x" IntType) (Constant val)
+getSTSIntrpStateLabeled k loc val = ordReturn $ IntrpState (k, loc) $ Valuation $ DMap.singleton (LocationVariable "x" IntType) (Constant val)
 
 stsConjGuardedAll :: STSIntrp FreeLattice (String, Integer) (IOAct String String)
 stsConjGuardedAll = interpretSTS (conjunctionAll [("A", stsGuardedA), ("B", stsGuardedB), ("C", stsGuardedC)]) stsExampleInitAssign
@@ -1956,7 +1958,7 @@ stsPrependChecksDisjIntrpr :: STSIntrp FreeLattice (CheckLoc Integer (IOSymInter
 stsPrependChecksDisjIntrpr = interpretSTS stsPrependChecksDisj stsExampleInitAssign
 
 getStableOrPendingState :: CheckLoc Integer (IOSymInteract String String) -> Integer -> FreeLattice (IntrpState (CheckLoc Integer (IOSymInteract String String)))
-getStableOrPendingState loc val = ordReturn $ IntrpState loc $ Valuation $ DMap.singleton (Variable "x" IntType) (Constant val)
+getStableOrPendingState loc val = ordReturn $ IntrpState loc $ Valuation $ DMap.singleton (LocationVariable "x" IntType) (Constant val)
 
 testPrintPrependOutputChecksDisj :: Test
 testPrintPrependOutputChecksDisj = TestCase $ assertBool failureMessage (expected == actual)
