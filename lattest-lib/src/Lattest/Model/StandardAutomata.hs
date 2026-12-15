@@ -113,7 +113,7 @@ where
 
 import Lattest.Model.Alphabet (IOAct(..), IOSuspAct, IFAct, SuspendedIF, SymInteract (..), IOSymInteract, SymGuard, GateValue, SuspendedIFGateValue, IOSuspGateValue, isOutputInteract, IFGateValue, IOGateValue)
 import Lattest.Model.BoundedMonad (Det(..), BoundedMonad, FreeLattice, atom, top, bot, (\/), (/\), JoinSemiLattice, BoundedConfiguration, MeetSemiLattice)
-import Lattest.Model.Automaton (AutSyntax (..), automaton, AutIntrpr (..), interpret, Completable, implicitDestination,IntrpState(..),STStdest (..), transRel,syntacticAutomaton, reachable, stsTLoc, Intrpr(..), sanityCheckLTS, sanityCheckSTS)
+import Lattest.Model.Automaton (AutSyntax (..), automaton, AutIntrpr (..), interpret, Completable, implicitDestination,IntrpState(..),STStdest (..), transRel,syntacticAutomaton, reachable, stsTLoc, Intrpr(..), sanityCheckLTS, sanityCheckSTS, AllOrd)
 import qualified Lattest.Model.BoundedMonad as BM
 import Lattest.Util.Utils(takeArbitrary)
 
@@ -458,7 +458,7 @@ instance RunTester STSDet where
     | not (sanityCheckSTS intrpr) = error "check failed"
     | otherwise = runSTSTester intrpr
 
-interpretSTS :: (Ord loc, Completable (GateValue g), g ~ IOAct i o) => STS Det loc g -> Valuation -> IOSTSIntrp loc i o
+interpretSTS :: (AllOrd loc i o, Completable (GateValue g), g ~ IOAct i o) => STS Det loc g -> Valuation -> IOSTSIntrp loc i o
 interpretSTS sts initialValuation = interpret sts (`IntrpState` initialValuation)
 
 data STSFree
@@ -475,7 +475,7 @@ instance RunTester STSFree where
     | not (sanityCheckSTS intrpr) = error "check failed"
     | otherwise = runSTSTester intrpr
 
-interpretSTSFree :: (Ord loc, Completable (GateValue g), g ~ IOAct i o) => STS FreeLattice loc g -> Valuation -> IOSTSIntrpFree loc i o
+interpretSTSFree :: (AllOrd loc i o, Completable (GateValue g), g ~ IOAct i o) => STS FreeLattice loc g -> Valuation -> IOSTSIntrpFree loc i o
 interpretSTSFree sts initialValuation = interpret sts (`IntrpState` initialValuation)
 
 data STSSuspDet
@@ -492,7 +492,7 @@ instance RunTester STSSuspDet where
     | not (sanityCheckSTS intrpr) = error "check failed"
     | otherwise = runSTSTester intrpr
 
-interpretSTSQuiescent :: (Ord loc) => IOSTS Det loc i o -> Valuation -> SuspSTSIntrpDet loc i o
+interpretSTSQuiescent :: (AllOrd loc i o) => IOSTS Det loc i o -> Valuation -> SuspSTSIntrpDet loc i o
 interpretSTSQuiescent sts initialValuation = interpret sts (`IntrpState` initialValuation)
 
 data STSSuspFree
@@ -509,7 +509,7 @@ instance RunTester STSSuspFree where
     | not (sanityCheckSTS intrpr) = error "check failed"
     | otherwise = runSTSTester intrpr
 
-interpretSTSQuiescentFree :: (Ord loc) => IOSTS FreeLattice loc i o -> Valuation -> SuspSTSIntrpFree loc i o
+interpretSTSQuiescentFree :: (AllOrd loc i o) => IOSTS FreeLattice loc i o -> Valuation -> SuspSTSIntrpFree loc i o
 interpretSTSQuiescentFree sts initialValuation = interpret sts (`IntrpState` initialValuation)
 
 data STSIFDet
@@ -526,7 +526,7 @@ instance RunTester STSIFDet where
     | not (sanityCheckSTS intrpr) = error "check failed"
     | otherwise = runSTSTester intrpr
 
-interpretSTSInputAttempt :: (Ord loc) => IOSTS Det loc i o -> Valuation -> SuspInputAttemptSTSIntrp loc i o
+interpretSTSInputAttempt :: (AllOrd loc i o) => IOSTS Det loc i o -> Valuation -> SuspInputAttemptSTSIntrp loc i o
 interpretSTSInputAttempt sts initialValuation = interpret sts (`IntrpState` initialValuation)
 
 data STSIFFree
@@ -543,7 +543,7 @@ instance RunTester STSIFFree where
     | not (sanityCheckSTS intrpr) = error "check failed"
     | otherwise = runSTSTester intrpr
 
-interpretSTSInputAttemptFree :: (Ord loc) => IOSTS FreeLattice loc i o -> Valuation -> SuspInputAttemptSTSIntrpFree loc i o
+interpretSTSInputAttemptFree :: (AllOrd loc i o) => IOSTS FreeLattice loc i o -> Valuation -> SuspInputAttemptSTSIntrpFree loc i o
 interpretSTSInputAttemptFree sts initialValuation = interpret sts (`IntrpState` initialValuation)
 
 data STSSuspIFDet
@@ -561,7 +561,7 @@ instance RunTester STSSuspIFDet where
     | otherwise = runSTSTester intrpr
 
 
-interpretSTSQuiescentInputAttempt :: (Ord loc) => IOSTS Det loc i o -> Valuation -> SuspInputAttemptSTSIntrp loc i o
+interpretSTSQuiescentInputAttempt :: (AllOrd loc i o) => IOSTS Det loc i o -> Valuation -> SuspInputAttemptSTSIntrp loc i o
 interpretSTSQuiescentInputAttempt sts initialValuation = interpret sts (`IntrpState` initialValuation)
 
 data STSSuspIFFree
@@ -579,7 +579,7 @@ instance RunTester STSSuspIFFree where
     | otherwise = runSTSTester intrpr
 
 
-interpretSTSQuiescentInputAttemptFree :: (Ord loc) => IOSTS FreeLattice loc i o -> Valuation -> SuspInputAttemptSTSIntrpFree loc i o
+interpretSTSQuiescentInputAttemptFree :: (AllOrd loc i o) => IOSTS FreeLattice loc i o -> Valuation -> SuspInputAttemptSTSIntrpFree loc i o
 interpretSTSQuiescentInputAttemptFree sts initialValuation = interpret sts (`IntrpState` initialValuation)
 
 ------------------------------

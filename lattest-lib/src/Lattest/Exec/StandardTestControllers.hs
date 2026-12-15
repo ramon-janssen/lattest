@@ -134,7 +134,7 @@ randomTestSelectorFromGen g = selector g randomSelectTest (\s _ _ _ -> return $ 
     A 'TestSelector' that picks inputs uniformly pseudo-randomly from the outgoing transitions from the current state configuration. The data values
     are picked randomly among the first solution and up to the given number of additional solutions of the SMT solver.
 -}
-randomDataTestSelector :: (StepSemantics it loc i o STStdest, Ord i, Ord o, Ord loc, Show i, Show o, STSFoo it loc i o i' o', Show loc)
+randomDataTestSelector :: (StepSemantics it loc i o STStdest, Show i, Show o, STSFoo it loc i o i' o', Show loc)
     => Int -> IO (TestSelector it loc i o StdGen (GateValue i))
 randomDataTestSelector extraSolutions = randomDataTestSelectorFromGen extraSolutions <$> initStdGen
 
@@ -142,7 +142,7 @@ randomDataTestSelector extraSolutions = randomDataTestSelectorFromGen extraSolut
     A 'TestSelector' that picks inputs uniformly pseudo-randomly from the outgoing transitions from the current state configuration, starting with
     the given random seed.
 -}
-randomDataTestSelectorFromSeed :: (StepSemantics it loc i o STStdest, Ord i, Ord o, Ord loc, Show i, Show o, STSFoo it loc i o i' o', Show loc)
+randomDataTestSelectorFromSeed :: (StepSemantics it loc i o STStdest, Show i, Show o, STSFoo it loc i o i' o', Show loc)
     => Int -> Int -> TestSelector it loc i o StdGen (GateValue i)
 randomDataTestSelectorFromSeed extraSolutions i = randomDataTestSelectorFromGen extraSolutions (mkStdGen i)
 
@@ -150,11 +150,11 @@ randomDataTestSelectorFromSeed extraSolutions i = randomDataTestSelectorFromGen 
     A 'TestSelector' that picks input gates uniformly pseudo-randomly from the outgoing transitions from the current state configuration, based on the
     given random generator, with arbitrary data values as picked by the given SMT solver. Will immediately stop if it cannot find any possible data values for any input gate.
 -}
-randomDataTestSelectorFromGen :: (Show loc, StepSemantics it loc i o STStdest, Ord i, Ord o, Ord loc, RandomGen g, Show i, Show o, STSFoo it loc i o i' o')
+randomDataTestSelectorFromGen :: (Show loc, StepSemantics it loc i o STStdest, RandomGen g, Show i, Show o, STSFoo it loc i o i' o')
     => Int -> g -> TestSelector it loc i o g (GateValue i)
 randomDataTestSelectorFromGen extraSolutions g = selector g solveRandomIfPossible (\s _ _ _ -> return $ Just s)
     where
-    solveRandomIfPossible :: (Show loc, STSFoo it loc i o i' o', Ord i, Ord o, Ord loc, RandomGen g, Show i, Show o)
+    solveRandomIfPossible :: (Show loc, STSFoo it loc i o i' o', RandomGen g, Show i, Show o)
       => g -> AutIntrpr it loc i o -> m (IntrpState loc) -> IO (Maybe (GateValue i, g))
     solveRandomIfPossible g'' intrpr _ = do
         (maybeGateValue, g') <- solveRandomInput extraSolutions g'' maybeFromIOAct intrpr
@@ -170,7 +170,7 @@ randomDataTestSelectorFromGen extraSolutions g = selector g solveRandomIfPossibl
     A 'TestSelector' that picks input gates uniformly pseudo-randomly from the outgoing transitions from the current state configuration, with arbitrary
     data values as picked by the given SMT solver. See 'randomDataOrWaitForOutputTestSelectorFromGen' for details.
 -}
-randomDataOrWaitForOutputTestSelector :: (STSFoo it loc i o i' o', Ord i, Ord o, Ord loc, Show i, Show o, Show loc)
+randomDataOrWaitForOutputTestSelector :: (STSFoo it loc i o i' o', Show i, Show o, Show loc)
     => Int -> Double -> IO (TestSelector it loc i o StdGen (Maybe (GateValue i)))
 randomDataOrWaitForOutputTestSelector extraSolutions pWait = do
     r <- initStdGen
@@ -180,7 +180,7 @@ randomDataOrWaitForOutputTestSelector extraSolutions pWait = do
     A 'TestSelector' that picks input gates uniformly pseudo-randomly from the outgoing transitions from the current state configuration, starting with
     the given random seed., with arbitrary data values as picked by the given SMT solver. See 'randomDataOrWaitForOutputTestSelectorFromGen' for details.
 -}
-randomDataOrWaitForOutputTestSelectorFromSeed :: (STSFoo it loc i o i' o', Ord i, Ord o, Ord loc, Show i, Show o, Show loc)
+randomDataOrWaitForOutputTestSelectorFromSeed :: (STSFoo it loc i o i' o', Show i, Show o, Show loc)
     => Int -> Int -> Double -> TestSelector it loc i o StdGen (Maybe (GateValue i))
 randomDataOrWaitForOutputTestSelectorFromSeed extraSolutions i = randomDataOrWaitForOutputTestSelectorFromGen extraSolutions (mkStdGen i)
 
@@ -191,11 +191,11 @@ randomDataOrWaitForOutputTestSelectorFromSeed extraSolutions i = randomDataOrWai
     for an output value instead, with the givene probability (clamped to [0,1]). Will always wait for an output if it cannot find any possible data
     values for any input gate.
 -}
-randomDataOrWaitForOutputTestSelectorFromGen :: (Show loc, STSFoo it loc i o i' o', Ord i, Ord o, Ord loc, RandomGen g, Show i, Show o)
+randomDataOrWaitForOutputTestSelectorFromGen :: (Show loc, STSFoo it loc i o i' o', RandomGen g, Show i, Show o)
     => Int -> g -> Double -> TestSelector it loc i o g (Maybe (GateValue i))
 randomDataOrWaitForOutputTestSelectorFromGen extraSolutions g pWait = selector g (solveRandomOrWait pWait) (\s _ _ _ -> return $ Just s)
     where
-    solveRandomOrWait :: (Show loc, STSFoo it loc i o i' o', Ord i, Ord o, Ord loc, RandomGen g, Show i, Show o)
+    solveRandomOrWait :: (Show loc, STSFoo it loc i o i' o', RandomGen g, Show i, Show o)
       => Double
       -> g
       -> AutIntrpr it loc i o
@@ -211,7 +211,7 @@ randomDataOrWaitForOutputTestSelectorFromGen extraSolutions g pWait = selector g
     maybeFromIFInteraction (SymInteract _ _) = Nothing
 
 solveRandomInput
-  :: (Ord i, Ord o, Ord loc, RandomGen r, Show i, Show o, STSFoo it loc i o i' o', Show loc)
+  :: (RandomGen r, Show i, Show o, STSFoo it loc i o i' o', Show loc)
   => Int
   -> r
   -> (IOSymInteract i o -> Maybe (SymInteract sub))

@@ -20,7 +20,7 @@ import Algebra.Lattice(Lattice)
 import qualified Algebra.Lattice as L ((/\), (\/))
 import Control.Monad(ap)
 import Lattest.Model.BoundedMonad (BoundedConfiguration (..), JoinSemiLattice (..), MeetSemiLattice (..), BooleanConfiguration (..))
-import Lattest.Model.Automaton (AutIntrpr, IntrpState (..), STStdest, Intrpr(..), Valuation, interpret, sanityCheckSTS, PropagatesShowAndOrd)
+import Lattest.Model.Automaton (AutIntrpr, IntrpState (..), STStdest, Intrpr(..), Valuation, interpret, sanityCheckSTS, PropagatesShowAndOrd, AllOrd)
 import Lattest.Model.Alphabet (IOSymInteract, IOGateValue, IOAct, SuspendedIFGateValue)
 import Lattest.Exec.Testing (RunTester(..), runSTSTester)
 import Lattest.Model.StandardAutomata (STS, IOSTS)
@@ -120,7 +120,7 @@ instance RunTester STSFreeSlow where
     | not (sanityCheckSTS intrpr) = error "check failed"
     | otherwise = runSTSTester intrpr
 
-interpretSTSFreeSlow :: (Ord loc, g ~ IOAct i o) => STS FreeLatticeSlow loc g -> Valuation -> IOSTSIntrpFreeSlow loc i o
+interpretSTSFreeSlow :: (AllOrd loc i o, g ~ IOAct i o) => STS FreeLatticeSlow loc g -> Valuation -> IOSTSIntrpFreeSlow loc i o
 interpretSTSFreeSlow sts initialValuation = interpret sts (`IntrpState` initialValuation)
 
 data STSSuspIFFreeSlow
@@ -138,6 +138,6 @@ instance RunTester STSSuspIFFreeSlow where
     | otherwise = runSTSTester intrpr
 
 
-interpretSTSQuiescentInputAttemptFreeSlow :: (Ord loc) => IOSTS FreeLatticeSlow loc i o -> Valuation -> SuspInputAttemptSTSIntrpFreeSlow loc i o
+interpretSTSQuiescentInputAttemptFreeSlow :: (AllOrd loc i o) => IOSTS FreeLatticeSlow loc i o -> Valuation -> SuspInputAttemptSTSIntrpFreeSlow loc i o
 interpretSTSQuiescentInputAttemptFreeSlow sts initialValuation = interpret sts (`IntrpState` initialValuation)
 
