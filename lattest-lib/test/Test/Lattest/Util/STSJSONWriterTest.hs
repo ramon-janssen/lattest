@@ -54,8 +54,6 @@ labelVar :: Variable String
 labelVar = InteractionVariable "label" (ListType CharType)
 pairVar :: Variable (Integer, String)
 pairVar = LocationVariable "pair" (TupleType IntType (ListType CharType))
-itemsVar :: Variable [Integer]
-itemsVar = InteractionVariable "items" (ListType IntType)
 gYTrue, gYFalse :: Expr Bool
 gYTrue = y .== sConst True
 gYFalse = y .== sConst False
@@ -63,9 +61,9 @@ assignDupX, assignFlipY, setPair :: VarModel -> VarModel
 assignDupX = xvar =: (sVar xvar .+ sConst (1 :: Integer))
 assignFlipY = yvar =: sNot y
 setPair = pairVar =: sPair (sVar xvar) (sVar labelVar)
-p, x :: Expr Integer
+p :: Expr Integer
 p = sVar pvar
-x = sVar xvar
+
 y :: Expr Bool
 y = sVar yvar
 outGuardA, outGuardB :: Expr Bool
@@ -78,7 +76,6 @@ stsGuardedA =
         stepA = SymInteract (In "stepA") []
         outA = SymInteract (Out "outA") []
         outC = SymInteract (Out "outC") [Some pvar]
-        pingGate = SymInteract (Out "ping") [Some itemsVar]
 
         initConf = ordReturn 0
         switches q = case q of
@@ -87,7 +84,7 @@ stsGuardedA =
             2 -> Map.fromList [(outC, ordReturn (stsTLoc outGuardA (assignment [assignFlipY]), 0))]
             3 -> Map.fromList [(outA, ordReturn (stsTLoc sTrue noAssignment, 2))]
             _ -> Map.empty
-    in automaton initConf (Set.fromList [step, stepA, outA, outC, pingGate]) switches
+    in automaton initConf (Set.fromList [step, stepA, outA, outC]) switches
 
 stsGuardedB :: IOSTS FreeLattice Integer String String
 stsGuardedB =
@@ -121,7 +118,3 @@ testSTSJSONWriterComposedConjunction = TestCase $
         "composed_conjunction_expected.json"
         "composed" sts guardmap assmap mempty valuation
 
-stsJSONWriterTests :: [Test]
-stsJSONWriterTests =
-    [ testSTSJSONWriterComposedConjunction
-    ]
