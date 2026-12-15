@@ -11,6 +11,7 @@
 {-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE TupleSections #-}
 {-# LANGUAGE UndecidableInstances #-}
+{- HLINT ignore "Redundant if" -}
 
 {-|
     This module contains the definitions and interpretations of automata models.
@@ -96,7 +97,7 @@ import Data.EqP (EqP(..))
 import qualified Data.Dependent.Map as DMap
 import Unsafe.Coerce (unsafeCoerce)
 import Control.Monad.Extra (anyM)
-import Lattest.Model.Symbolic.Internal.ExprDefs (fromConst)
+import Lattest.Model.Symbolic.Internal.ExprDefs (fromConst, isLocationVar)
 
 ------------
 -- syntax --
@@ -659,8 +660,14 @@ sanityCheckLTS :: (Show loc, Show i, Show o, Show (m (tdest, loc)), BM.BoundedCo
             => AutIntrpr m loc q (IOAct i o) tdest act -> Bool
 sanityCheckLTS = sanityCheckInternal isInput
 sanityCheckSTS :: (Show loc, Show i, Show o, Show (m (tdest, loc)), BM.BoundedConfiguration m, Ord loc, Foldable m)
-            => AutIntrpr m loc q (IOSymInteract i o) tdest act -> Bool
-sanityCheckSTS = sanityCheckInternal isInputInteract
+            => AutIntrpr m loc (IntrpState loc) (IOSymInteract i o) tdest act -> Bool
+sanityCheckSTS intrpr = sanityCheckInternal isInputInteract intrpr && initialOnlyLocation
+  where
+    initialOnlyLocation =
+      all (\(IntrpState _ (Valuation m)) ->
+            all (\(Some v) -> if isLocationVar v then True else error $ "Variable " <> varName v <> " is initialized, but it is an InteractionVariable.")
+                $ DMap.keys m)
+          $ stateConf intrpr
 sanityCheckInternal :: (Show loc, Show t, Show (m (tdest, loc)), BM.BoundedConfiguration m, Ord loc, Foldable m)
             => (t -> Bool) -> AutIntrpr m loc q t tdest act -> Bool
 sanityCheckInternal isIn intrpr = noInputToForbidden && noOutputToUnderspecified
