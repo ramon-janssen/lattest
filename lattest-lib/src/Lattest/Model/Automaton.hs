@@ -228,7 +228,6 @@ class TransitionMapping t act where
     TransitionSemantics expresses that the interpret of a syntactic transition can be expressed in terms of actions. E.g. symbolic transitions with
     interaction variables that can be expressed in terms of concrete observed values.
 -}
--- TODO: I want to refactor TransitionSemantics to use 'it loc i o' instead of 'loc q t tdest act', but don't understand the current situation:
 -- 1. There's a default implementation for its only function,
 -- 2. There's four LTS instances (normal, quiescence, IF, IF+quienscence), three of which re-implement takeTransition,
 -- 3. There's one STS instance, which does not re-implement takeTransition.
@@ -630,7 +629,7 @@ instance (Ord loc, Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (
       Just interact'@(SymInteract _ gateVars) ->
         let gateVal = buildGateValuation gateVars gateVals
             mtdestloc = m interact'
-            --TODO
+            --TODO: check asExpr vs asDualExpr vs asBool on isSatisfiable atoms
             guard = asExpr $ tdestlocToGuard BM.<#> mtdestloc
             guardVal = evaluateGuard $ substituteInGuard gateVal $ substituteInGuard stateVal guard
         in return $ LocationMove $ if isSpecified mtdestloc && guardVal

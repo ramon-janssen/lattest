@@ -287,9 +287,10 @@ class MeetSemiLattice a where
 --    join = (L.\/)
 
 class BooleanConfiguration m where
--- TODO: possibly this class can be less ad-hoc, e.g. via some lattice-theoretic concept
-    asExpr :: m (E.Expr Bool) -> E.Expr Bool
-    asBool :: m Bool -> Bool
+  -- TODO: possibly this class can be less ad-hoc, e.g. via some lattice-theoretic concept
+  -- maybe abstracting over Bool / Expr Bool, to any f a that's a BoundedLattice
+  asExpr :: m (E.Expr Bool) -> E.Expr Bool
+  asBool :: m Bool -> Bool
 
 instance BooleanConfiguration Det where
     asExpr (Det q) = q
