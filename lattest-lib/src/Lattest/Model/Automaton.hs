@@ -98,6 +98,7 @@ import qualified Data.Dependent.Map as DMap
 import Unsafe.Coerce (unsafeCoerce)
 import Control.Monad.Extra (anyM)
 import Lattest.Model.Symbolic.Internal.ExprDefs (fromConst, isLocationVar)
+import Lattest.Model.Symbolic.Internal.ExprImpls (insertIntoValuation')
 
 ------------
 -- syntax --
@@ -522,7 +523,7 @@ instance (Completable (GateValue g'), BoundedMonad m) => StepSemantics m loc (In
 buildGateValuation :: [Some Variable] -> [Some Constant] -> Valuation
 --buildGateValuation gateVars gateVals = List.foldr (\(gateVar,gateVal) m -> insertIntoValuation gateVar gateVal m) (Map.empty) (zip gateVars gateVals)
                                               -------------- TODO: this unsafeCoerce should be replaced by a check, which means we need some type tag in Val
-buildGateValuation gateVars gateVals = assignValues $ (\(Some gateVar, Some gateVal) m -> insertIntoValuation gateVar (unsafeCoerce gateVal) m) <$> zip gateVars gateVals
+buildGateValuation gateVars gateVals = assignValues $ (\(Some gateVar, Some gateVal) m -> insertIntoValuation' gateVar (unsafeCoerce gateVal) m) <$> zip gateVars gateVals
 evalVal :: Valuation -> Expr t -> Constant t
 evalVal valuation e = case eval $ substConst valuation e of
     Right v -> withExprConstraints e $ Constant v

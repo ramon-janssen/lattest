@@ -40,7 +40,7 @@ import           Lattest.Model.BoundedMonad (BoundedMonad, MeetSemiLattice ((/\)
                                              ordReturn)
 import qualified Lattest.Model.Internal.MCDCGeneration as MCDC
 import           Lattest.Model.StandardAutomata (STS)
-import           Lattest.Model.Symbolic.Expr (Variable, freeVars, varType, (.&&), (.==), (.||))
+import           Lattest.Model.Symbolic.Expr (Variable, freeVars, varType, (.&&), (.==), (.||), assign')
 import           Lattest.Model.Symbolic.Internal.ExprDefs (Expr (Expr),
                                                             ExprConstraints,
                                                             ExprView (And, Const, Equal, Filter, Foldr, Gez, Length, Map, Not, Product, Sum, Var),
@@ -51,6 +51,7 @@ import           Lattest.Model.Symbolic.Internal.ExprImpls (assign, noAssignment
                                                              sHead, sIfThenElse, sIsNonNegative, sLength, sNot,
                                                              sProduct, sSum, sTail, sTrue, sVar, subst)
 import           Lattest.Model.Symbolic.SolveSymPrim (isGuardSatisfiable)
+import qualified Debug.Trace
 
 {- |
     A guard, or a part of a guard, after opening its lists for a fixed length.
@@ -164,7 +165,7 @@ replaceLengths value e = case e of
 -- substituted for the variable of the condition.
 elementConditions :: ExprConstraints a => Int -> Variable a -> ExprView Bool -> ExprView [a] -> [ExprView Bool]
 elementConditions n x cond xs =
-  [ view $ subst (assign x (sHead (iterate sTail (Expr xs) !! i)) noAssignment) (Expr cond) | i <- [0 .. n - 1] ]
+  [ view $ subst (assign' x (sHead (iterate sTail (Expr xs) !! i)) noAssignment) (Expr cond) | i <- [0 .. n - 1] ]
 
 {- |
     Open a guard for lists of length @n@. Each sub-expression that is not a

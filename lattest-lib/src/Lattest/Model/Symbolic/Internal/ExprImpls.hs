@@ -87,6 +87,7 @@ module Lattest.Model.Symbolic.Internal.ExprImpls
 -- * Substitution of var by value
 , VarModel(..)
 , assign
+, assign'
 , Valuation(..)
 , varUnion
 , mapVars
@@ -99,6 +100,7 @@ module Lattest.Model.Symbolic.Internal.ExprImpls
 , identityVarModel
 , varsToGuard
 , insertIntoValuation
+, insertIntoValuation'
 , substConst
 , subst
 , substVarModel
@@ -917,11 +919,14 @@ valuationToVarModel = VarModel . DMap.map (\(Constant v) -> sConst v) . runValua
 insertIntoValuation :: Variable t -> Constant t -> Valuation -> Valuation
 insertIntoValuation v c = withExprConstraints (varType v) $ assignValue v (fromConst c)
 
+insertIntoValuation' :: Variable t -> Constant t -> Valuation -> Valuation
+insertIntoValuation' v c = withExprConstraints (varType v) $ assignValue' v (fromConst c)
+
 getVariables :: Valuation -> [Some Variable]
 getVariables = DMap.keys . runValuation
 
 assignIdentity :: Variable a -> VarModel -> VarModel
-assignIdentity v = assign v (sVar v)
+assignIdentity v = assign' v (sVar v)
 
 identityVarModel :: [Some Variable] -> VarModel
 identityVarModel vars = assignment $ (\(Some v) -> assignIdentity v) <$> vars
@@ -945,11 +950,20 @@ infixr 0 =:
 
 assign :: Variable t -> Expr t -> VarModel -> VarModel
 assign v e varmodel
- | LocationVariable{} <- v = VarModel . DMap.insert v e $ runVarModel varmodel
- | otherwise = error $ "Assignment to interaction variable: " <> show v <> " =: " <> show e
+ | LocationVariable{} <- v = assign' v e varmodel
+ | otherwise    = error $ "Assignment to interaction variable: " <> show v <> " =: " <> show e
+
+-- assign, but also works on InteractionVariables (for internal use like substitutions only)
+assign' :: Variable t -> Expr t -> VarModel -> VarModel
+assign' v e varmodel = VarModel . DMap.insert v e $ runVarModel varmodel
 
 assignValue :: ExprConstraints t => Variable t -> t -> Valuation -> Valuation
-assignValue v val = Valuation . DMap.insert v (Constant val) . runValuation
+assignValue v@(LocationVariable{}) val = Valuation . DMap.insert v (Constant val) . runValuation
+assignValue v e = error $ "Assignment to interaction variable: " <> show v <> " =: " <> show e
+
+-- assignValue, but also works on InteractionVariables (for internal use only)
+assignValue' :: ExprConstraints t => Variable t -> t -> Valuation -> Valuation
+assignValue' v val = Valuation . DMap.insert v (Constant val) . runValuation
 
 assignedExpr :: Variable t -> VarModel -> Maybe (Expr t)
 assignedExpr v = DMap.lookup v . runVarModel
