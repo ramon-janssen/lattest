@@ -45,11 +45,6 @@ stsExample =
           ,(0,coffee,coffeeGuard,noAssignment,2)
           ,(1,ok,okGuard,noAssignment,0)
           ]
-        -- switches = \q -> case q of
-        --     0 -> Map.fromList [(water, pure (Aut.stsTLoc waterGuard waterAssign, 1)),
-        --                         (coffee, pure (Aut.stsTLoc coffeeGuard noAssignment, 2))]
-        --     1 -> Map.fromList [(ok, pure (Aut.stsTLoc okGuard noAssignment, 0))]
-        --     2 -> Map.empty
     in automaton initConf (Set.fromList [water,ok,coffee]) switches
 
 stsExampleInitAssign = Valuation $ DMap.singleton xvar (Constant 0)
