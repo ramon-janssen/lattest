@@ -283,7 +283,7 @@ data SymInteract g = SymInteract' g [Some Variable] deriving (Eq, Ord, Functor)
 {-# COMPLETE SymInteract #-}
 pattern SymInteract :: g -> [Some Variable] -> SymInteract g
 pattern SymInteract g vs <- SymInteract' g vs where
-  SymInteract g vs = if all (\(Some v) -> isInteractVar v) vs then SymInteract' g vs else error "encountered a location variable used as a parameter"
+  SymInteract g vs = if all (\(Some v) -> isInteractVar v) vs then SymInteract' g vs else error "encountered a location variable used as an interaction variable."
 type IOSymInteract i o = SymInteract (IOAct i o)
 
 interactionGate :: SymInteract g -> g
