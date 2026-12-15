@@ -40,31 +40,17 @@ stsExample =
         okGuard = x .== p
         coffeeGuard = x .>= 15
         initConf = return 0
-        switches = \q -> case q of
-            0 -> Map.fromList [(water, pure (Aut.stsTLoc waterGuard waterAssign, 1)),
-                                (coffee, pure (Aut.stsTLoc coffeeGuard noAssignment, 2))]
-            1 -> Map.fromList [(ok, pure (Aut.stsTLoc okGuard noAssignment, 0))]
-            2 -> Map.empty
+        Just switches = detSymTransFromRel
+          [(0,water,waterGuard,waterAssign,1)
+          ,(0,coffee,coffeeGuard,noAssignment,2)
+          ,(1,ok,okGuard,noAssignment,0)
+          ]
+        -- switches = \q -> case q of
+        --     0 -> Map.fromList [(water, pure (Aut.stsTLoc waterGuard waterAssign, 1)),
+        --                         (coffee, pure (Aut.stsTLoc coffeeGuard noAssignment, 2))]
+        --     1 -> Map.fromList [(ok, pure (Aut.stsTLoc okGuard noAssignment, 0))]
+        --     2 -> Map.empty
     in automaton initConf (Set.fromList [water,ok,coffee]) switches
-
-stsExample' :: IOSTS Det Int String String
-stsExample' =
-  let p = sVar pvar
-      x = sVar xvar
-      water = Alph.SymInteract (In "water") [Some pvar]
-      ok = Alph.SymInteract (Out "ok") [Some pvar]
-      coffee = Alph.SymInteract (Out "coffee") []
-      waterGuard = 1 .<= p .&& p .<= 10
-      waterAssign = assignment [xvar =: x .+ p]
-      okGuard = x .== p
-      coffeeGuard = x .>= 15
-      initConf = return 0
-      switches = \case
-        0 -> Map.fromList [(water, pure (Aut.stsTLoc waterGuard waterAssign, 1)),
-                            (coffee, pure (Aut.stsTLoc coffeeGuard noAssignment, 2))]
-        1 -> Map.fromList [(ok, pure (Aut.stsTLoc okGuard noAssignment, 0))]
-        2 -> Map.empty
-  in automaton initConf (Set.fromList [water,ok,coffee]) switches
 
 stsExampleInitAssign = Valuation $ DMap.singleton xvar (Constant 0)
 

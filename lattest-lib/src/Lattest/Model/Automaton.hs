@@ -466,6 +466,8 @@ data IntrpState a = IntrpState a Valuation deriving (Eq, Ord, Functor)
 instance Show a => Show (IntrpState a) where
     show (IntrpState a v) = show (a,v)
 
+-- TODO: either turn this into a type synonym (type STStdest = (SymGuard, VarModel)) if we want the tuple,
+-- or a data type (data STStdest = STSLoc SymGuard VarModel) if we want the constructor. No reason to have both.
 newtype STStdest = STSLoc (SymGuard,VarModel) deriving (Eq, Ord)
 
 stsTLoc :: SymGuard -> VarModel -> STStdest
