@@ -35,21 +35,20 @@ instance ToJSON GOut
 tG =nonDetConcTransFromMRel
     [   (Q0G, In On, q1G /\ q3G /\ q5G /\ q8G),
         (Q1G, In A, q2G),
-        (Q3G, In B, q4G),
-        (Q5G, In B, q6G \/ q7G),
-        (Q8G, In A, q9G),
-        (Q8G, In B, q9G),
-        (Q10G, In Take, q1G /\ q3G /\ q5G /\ q8G),
         (Q2G, Out C, top),
+        (Q3G, In B, q4G),
         (Q4G, Out T, top),
         (Q4G, Out TM, top),
+        (Q5G, In B, q6G \/ q7G),
         (Q6G, Out CM, top),
         (Q7G, Out TM, top),
-        (Q2G, Out C, top),
+        (Q8G, In A, q9G),
+        (Q8G, In B, q9G),
         (Q9G, Out C, q10G),
         (Q9G, Out T, q10G),
         (Q9G, Out CM, q10G),
-        (Q9G, Out TM, q10G)
+        (Q9G, Out TM, q10G),
+        (Q10G, In Take, q1G /\ q3G /\ q5G /\ q8G)
     ]
 menuG = ioAlphabet [On, A, B,Take] [C, T, CM, TM]
 sG = automaton q0G menuG tG
