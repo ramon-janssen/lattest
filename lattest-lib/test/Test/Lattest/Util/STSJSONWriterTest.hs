@@ -45,20 +45,30 @@ assertWrittenJSONMatches expectedFile sid sts guardmap assmap enums valuation = 
         (Left err, _) -> assertFailure (expectedFile ++ ": failed to decode written JSON: " ++ err)
         (_, Left err) -> assertFailure (expectedFile ++ ": failed to decode expected JSON fixture: " ++ err)
 
+pvar, xvar :: Variable Integer
 pvar = InteractionVariable "p" IntType
 xvar = LocationVariable "x" IntType
+yvar :: Variable Bool
 yvar = LocationVariable "y" BoolType
+labelVar :: Variable String
 labelVar = InteractionVariable "label" (ListType CharType)
+pairVar :: Variable (Integer, String)
 pairVar = LocationVariable "pair" (TupleType IntType (ListType CharType))
-itemsVar = error "used as both parameter and in initial valuation" "items" (ListType IntType)
+itemsVar :: Variable [Integer]
+itemsVar = InteractionVariable "items" (ListType IntType)
+gYTrue, gYFalse :: Expr Bool
 gYTrue = y .== sConst True
 gYFalse = y .== sConst False
+assignDupX, assignFlipY, setPair :: VarModel -> VarModel
 assignDupX = xvar =: (sVar xvar .+ sConst (1 :: Integer))
 assignFlipY = yvar =: sNot y
 setPair = pairVar =: sPair (sVar xvar) (sVar labelVar)
-p = sVar pvar :: Expr Integer
-x = sVar xvar :: Expr Integer
-y = sVar yvar :: Expr Bool
+p, x :: Expr Integer
+p = sVar pvar
+x = sVar xvar
+y :: Expr Bool
+y = sVar yvar
+outGuardA, outGuardB :: Expr Bool
 outGuardA = 1 .<= p .&& p .<= 2
 outGuardB = 2 .<= p .&& p .<= 3
 
@@ -105,7 +115,6 @@ testSTSJSONWriterComposedConjunction = TestCase $
         valuation = Valuation
             $ DMap.insert xvar (Constant (5 :: Integer))
             $ DMap.insert yvar (Constant True)
-            $ DMap.insert itemsVar (Constant [1, 2, 3 :: Integer])
             $ DMap.insert pairVar (Constant (3 :: Integer, "hi"))
             mempty
     in assertWrittenJSONMatches
