@@ -447,7 +447,8 @@ instance FiniteMenu (IOAct i o) (IOSuspAct i o) where
     locationActions _ = [Out Quiescence]
 
 hasQuiescence :: BoundedMonad m => Map (IOAct i o) (m (tdest, loc)) -> Bool
-hasQuiescence m = not $ any (isOutput . fst &&& not . isForbidden . snd) (Map.toList m)
+hasQuiescence m = _
+-- hasQuiescence m = not $ any (isOutput . fst &&& not . isForbidden . snd) (Map.toList m)
 
 -------------------
 -- input-failure --
