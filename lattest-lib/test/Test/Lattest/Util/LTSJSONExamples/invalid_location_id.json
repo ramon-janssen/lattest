@@ -1,0 +1,14 @@
+{
+    "id": "LTS1",
+    "initial_location": 0,
+    "locations": [0, true, false],
+    "inputGates": {
+        "I1": { "shortname": "coin" }
+    },
+    "outputGates": {
+        "O1": { "shortname": "coffee" }
+    },
+    "switches": {
+        "s1": { "init_loc": 0, "gate": "I1", "end_loc": true }
+    }
+}

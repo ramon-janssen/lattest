@@ -1,0 +1,14 @@
+{
+    "initial_location": ["a", "b"],
+    "locations": ["a", "b"],
+    "inputGates": {
+        "1": { "shortname": "press" }
+    },
+    "outputGates": {
+        "2": {}
+    },
+    "switches": {
+        "s1": { "init_loc": "a", "gate": 1, "end_loc": "b" },
+        "s2": { "init_loc": "b", "gate": 2, "end_loc": "a" }
+    }
+}

@@ -1,0 +1,19 @@
+{
+    "id": "LTS1",
+    "initial_location": 0,
+    "locations": [0, 1, 2],
+    "inputGates": {
+        "I1": { "shortname": "coin" },
+        "I2": {}
+    },
+    "outputGates": {
+        "O1": { "shortname": "coffee" },
+        "O2": { "shortname": "tea" }
+    },
+    "switches": {
+        "s1": { "init_loc": 0, "gate": "I1", "end_loc": 1 },
+        "s2": { "init_loc": 0, "gate": "I1", "end_loc": 2 },
+        "s3": { "init_loc": 1, "gate": "O1", "end_loc": 0 },
+        "s4": { "init_loc": 2, "gate": "O2", "end_loc": 0 }
+    }
+}
