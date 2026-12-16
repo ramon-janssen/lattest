@@ -53,7 +53,7 @@ jobs:
     - name: Install dependencies
       run: |
         sudo apt-get update
-        sudo apt-get -y install z3=5.10.0
+        sudo apt-get -y install z3
         cd lattest-lib
         stack build lattest-lib:lib lattest-lib:test:lattest-test --system-ghc --only-dependencies --stack-yaml "stack-${{ matrix.ghcversion }}.yaml"
 
@@ -132,8 +132,13 @@ jobs:
             fi
           fi
 
-          timeout -k 30 600 bash -c 'cd "$1" && stack build --system-ghc --stack-yaml stack.yaml && stack run --system-ghc --stack-yaml stack.yaml' _ "$exdir"
+          timeout -k 30 600 bash -c 'cd "$1" && stack build --system-ghc --stack-yaml stack.yaml' _ "$exdir"
           status=$?
+          
+          if [ "$status" -eq 0 ]; then
+            timeout -k 30 600 bash -c 'cd "$1" && stack run --system-ghc --stack-yaml stack.yaml' _ "$exdir"
+            status=$?
+          fi
 
           if [ -n "$sut_pid" ]; then
             kill -9 "$sut_pid" 2>/dev/null || true
