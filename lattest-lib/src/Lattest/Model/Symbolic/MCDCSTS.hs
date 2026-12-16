@@ -47,11 +47,10 @@ import           Lattest.Model.Symbolic.Internal.ExprDefs (Expr (Expr),
                                                             Type (BoolType), view, withExprConstraints)
 import qualified Lattest.Model.Symbolic.Internal.FreeMonoidX as FMX
 import           Lattest.Model.Symbolic.Internal.FreeMonoidX (distinctTermsT)
-import           Lattest.Model.Symbolic.Internal.ExprImpls (assign, noAssignment, reduce, sAnd, sConst, sFalse,
+import           Lattest.Model.Symbolic.Internal.ExprImpls (noAssignment, reduce, sAnd, sConst, sFalse,
                                                              sHead, sIfThenElse, sIsNonNegative, sLength, sNot,
                                                              sProduct, sSum, sTail, sTrue, sVar, subst)
 import           Lattest.Model.Symbolic.SolveSymPrim (isGuardSatisfiable)
-import qualified Debug.Trace
 
 {- |
     A guard, or a part of a guard, after opening its lists for a fixed length.
@@ -602,10 +601,10 @@ completeMCDCReportWith mode lengths domainGuards aut inputGates = do
       | split && selected gate = mval `ordBind` splitSwitch gate
       | otherwise              = mval
 
-    splitSwitch gate (STSLoc (guard, assign'), destLoc) = case rowsOf gate guard of
+    splitSwitch gate (STSLoc (guard, assign''), destLoc) = case rowsOf gate guard of
       Right rows -> case [ row | (row, True, _, _, _) <- rows ] of
-        []       -> ordReturn (stsTLoc sFalse assign', destLoc) -- the guard does not hold for any list of the given lengths
-        trueRows -> foldr1 (/\) [ ordReturn (stsTLoc row assign', destLoc) | row <- trueRows ]
+        []       -> ordReturn (stsTLoc sFalse assign'', destLoc) -- the guard does not hold for any list of the given lengths
+        trueRows -> foldr1 (/\) [ ordReturn (stsTLoc row assign'', destLoc) | row <- trueRows ]
       Left err   -> errorWithoutStackTrace $ "completeMCDC: " ++ err -- unreachable after 'checkGate'
 
 {- |

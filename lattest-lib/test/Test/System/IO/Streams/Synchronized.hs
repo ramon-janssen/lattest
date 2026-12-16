@@ -1,3 +1,6 @@
+{-# OPTIONS_GHC -Wno-incomplete-patterns #-}
+{-# OPTIONS_GHC -Wno-incomplete-uni-patterns #-}
+{- HLINT ignore "Use camelCase" -}
 module Test.System.IO.Streams.Synchronized (
 prop_consumeBufferedWith,
 testConsumeBufferedWith_short,
@@ -81,11 +84,11 @@ testConsumeBufferedWith_short :: Test
 testConsumeBufferedWith_short = TestCase $ do
     queue <- newTQueueIO :: IO (TQueue [Maybe a])
     is <- consumeBufferedWith (readTQueue queue) (not <$> isEmptyTQueue queue)
-    sequence_ $ (atomically . writeTQueue queue) <$> [[Just "a"],[Nothing]]
+    mapM_ (atomically . writeTQueue queue) [[Just "a"],[Nothing]]
     shouldBeA <- atomically $ Streams.read is
-    assertEqual ("testConsumeBufferedWith checking a") (Just "a") shouldBeA
+    assertEqual "testConsumeBufferedWith checking a" (Just "a") shouldBeA
     shouldBeNothing <- atomically $ Streams.read is
-    assertEqual ("testConsumeBufferedWith checking Nothing") (Nothing) shouldBeNothing
+    assertEqual "testConsumeBufferedWith checking Nothing" Nothing shouldBeNothing
 
 testConsumeBufferedWith :: Test
 testConsumeBufferedWith = TestCase $ do

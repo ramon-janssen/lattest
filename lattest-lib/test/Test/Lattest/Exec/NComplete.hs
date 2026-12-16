@@ -1,3 +1,4 @@
+{-# OPTIONS_GHC -Wno-incomplete-uni-patterns #-}
 module Test.Lattest.Exec.NComplete(testADG,testAccSeq)
 where
 
