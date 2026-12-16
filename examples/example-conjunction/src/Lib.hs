@@ -5,9 +5,9 @@ module Lib
 
 import Lattest.Model.Alphabet(IOAct(..))
 import Lattest.Adapter.StandardAdapters(Adapter,connectJSONSocketAdapterAcceptingInputs,withQuiescenceMillis)
-import Lattest.Model.StandardAutomata(automaton, ioAlphabet, nonDetConcTransFromMRel,interpretQuiescentConcrete, atom, top, (\/), (/\), FreeLattice,)
+import Lattest.Model.StandardAutomata(automaton, ioAlphabet, nonDetConcTransFromMRel, atom, top, (\/), (/\), FreeLattice, interpretQuiescentConcreteFree,)
 import Lattest.Exec.StandardTestControllers
-import Lattest.Exec.Testing(runTester, runLTSTester)
+import Lattest.Exec.Testing(runLTSTester)
 import Data.Aeson(FromJSON, ToJSON)
 import GHC.Generics (Generic)
 
@@ -63,7 +63,7 @@ someFunc = do
     putStrLn "connecting..."
     adap <- connectJSONSocketAdapterAcceptingInputs :: IO (Adapter (IOAct GIn GOut) GIn) -- the adapter connects, with explicit typing because it should know how to parse incoming data
     imp <- withQuiescenceMillis 200 adap
-    let model = interpretQuiescentConcrete sG
+    let model = interpretQuiescentConcreteFree sG
     putStrLn "starting test..."
     -- ignoring the sanity check for outputs to top by not running runTester
     (verdict, (observed, maybeMq)) <- runLTSTester model testSelector imp

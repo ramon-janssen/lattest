@@ -22,7 +22,7 @@ import Test.HUnit
 import qualified Text.RawString.QQ as QQ
 
 import Lattest.Model.Automaton(AutSyntax, after, afters, stateConf, automaton, prettyPrint)
-import Lattest.Model.StandardAutomata(interpretConcrete, interpretQuiescentConcrete, nonDetConcTransFromMRel)
+import Lattest.Model.StandardAutomata(nonDetConcTransFromMRel, interpretConcreteFree, interpretQuiescentConcreteFree)
 import Lattest.Model.Alphabet(IOAct(..), asSuspended, δ)
 import Lattest.Model.BoundedMonad((/\), (\/), atom, top, bot)
 import qualified Lattest.Model.BoundedMonad as BM (FreeLattice(..), disjunction)
@@ -62,7 +62,7 @@ sf = automaton q0f menuf tf
 
 testSpecF :: Test
 testSpecF = TestCase $ do
-    let rf = interpretConcrete sf
+    let rf = interpretConcreteFree sf
     assertEqual "sf after ?A !X" q0f (stateConf $ rf `after` af `after` x)
     assertEqual "sf after ?A !Y" (q0f /\ q2f) (stateConf $ rf `after` af `after` y)
     assertEqual "sf after ?A ?A" (q0f /\ (q1f \/ q2f)) (stateConf $ rf `after` af `after` af)
@@ -162,13 +162,13 @@ sg = automaton q0g menug tg
 
 testSpecG :: Test
 testSpecG = TestCase $ do
-    let rg = interpretConcrete sg
+    let rg = interpretConcreteFree sg
     assertEqual "sg after ?On ?B !T" bot (stateConf $ rg `after` on `after` bg `after` t)
     assertEqual "sg after ?On ?B !TM" q10g (stateConf $ rg `after` on `after` bg `after` tm)
 
 testSpecGQuiescent :: Test
 testSpecGQuiescent = TestCase $ do
-    let rg = interpretQuiescentConcrete sg
+    let rg = interpretQuiescentConcreteFree sg
     assertEqual "Δ(sg) after δ ?On δ ?B !T" bot (stateConf $ rg `afters` [δ, asSuspended on, δ, asSuspended bg, asSuspended t])
     assertEqual "Δ(sg) after δ ?On δ ?B δ" bot (stateConf $ rg `afters` [δ, asSuspended on, δ, asSuspended bg, δ])
     assertEqual "Δ(sg) after δ ?On δ ?B !TM" q10g (stateConf $ rg `afters` [δ, asSuspended on, δ, asSuspended bg, asSuspended tm])
@@ -187,7 +187,7 @@ sDoubleRecursion = automaton sDoubleState [In "act"] tDoubleRecursion
 testExponentialNonDeterminism :: Test
 testExponentialNonDeterminism = TestCase $ do
     -- take 1000 steps, each 'duplicating' the state configuration. With deduplication, the state configuration should still have size 2
-    let doubleRecursion = interpretConcrete sDoubleRecursion
+    let doubleRecursion = interpretConcreteFree sDoubleRecursion
         BM.FreeLattice conf = stateConf $ doubleRecursion `afters` replicate 1000 (In "act")
         nrStatesAfterBlowup = Set.size . Set.unions $ conf
     assertEqual ("only 2 states in automaton but found " ++ show nrStatesAfterBlowup ++ " in state configuration") 2 nrStatesAfterBlowup

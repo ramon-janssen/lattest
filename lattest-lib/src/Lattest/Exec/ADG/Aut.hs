@@ -186,7 +186,7 @@ getDistingCompPairs aut comp sigma =
                                 (Nothing, Just _) -> True
                                 _ -> False]
 
-adgAutFromAutomaton :: (Ord a, Ord b) => StandardAutomata.ConcreteSuspAutIntrpr Det a b b -> b -> Maybe (Aut a b)
+adgAutFromAutomaton :: (Ord a, Ord b) => StandardAutomata.ConcreteSuspDetIntrpr a b b -> b -> Maybe (Aut a b)
 adgAutFromAutomaton aut delta = let
     stateIds = Automaton.reachable $ Automaton.syntacticAutomaton aut
     alphabet = Set.map asSuspended $ Automaton.alphabet $ Automaton.syntacticAutomaton aut
@@ -201,7 +201,7 @@ adgAutFromAutomaton aut delta = let
         ForbiddenDet -> error "Forbidden"
         UnderspecDet -> error "Underspecified"
     where
-        insertTransition :: (Ord a, Ord b) => a -> Map b a -> IOSuspAct b b -> StandardAutomata.ConcreteSuspAutIntrpr Det a b b -> b -> Map b a
+        insertTransition :: (Ord a, Ord b) => a -> Map b a -> IOSuspAct b b -> StandardAutomata.ConcreteSuspDetIntrpr a b b -> b -> Map b a
         insertTransition sid' m' ioact aut' delta' =
             case Automaton.stateConf (Automaton.inConfiguration aut' (Det sid') `Automaton.after` ioact) of
                 Det q -> Map.insert (getLabel delta' ioact) q m'
@@ -211,5 +211,5 @@ adgAutFromAutomaton aut delta = let
                              (In i) -> i
                              (Out (OutSusp o)) -> o
                              (Out Quiescence) -> delta'
-        insertTransitions :: (Ord a, Ord b) => a -> Map b a -> Set (IOSuspAct b b) -> StandardAutomata.ConcreteSuspAutIntrpr Det a b b -> b -> Map b a
+        insertTransitions :: (Ord a, Ord b) => a -> Map b a -> Set (IOSuspAct b b) -> StandardAutomata.ConcreteSuspDetIntrpr a b b -> b -> Map b a
         insertTransitions sid' trans' alf aut' delta' = Set.foldr (\l m' -> insertTransition sid' m' l aut' delta') trans' alf
