@@ -111,7 +111,7 @@ jobs:
               exit 1
             fi
 
-            (cd "$exdir/sut" && mvn -q -B exec:java > "$sut_log" 2>&1) &
+            setsid bash -c 'cd "$1/sut" && exec mvn -q -B exec:java' _ "$exdir" > "$sut_log" 2>&1 &
             sut_pid=$!
 
             ready=0
@@ -126,7 +126,7 @@ jobs:
             if [ "$ready" -ne 1 ]; then
               echo "SUT for $ex never opened port 2929"
               cat "$sut_log" || true
-              kill -9 "$sut_pid" 2>/dev/null || true
+              kill -9 -- "-$sut_pid" 2>/dev/null || true
               echo "::endgroup::"
               exit 1
             fi
