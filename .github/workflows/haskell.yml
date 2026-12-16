@@ -53,7 +53,7 @@ jobs:
     - name: Install dependencies
       run: |
         sudo apt-get update
-        sudo apt-get -y install z3
+        sudo apt-get -y install z3=5.10.0
         cd lattest-lib
         stack build lattest-lib:lib lattest-lib:test:lattest-test --system-ghc --only-dependencies --stack-yaml "stack-${{ matrix.ghcversion }}.yaml"
 
