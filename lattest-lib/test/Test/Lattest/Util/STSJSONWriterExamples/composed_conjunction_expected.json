@@ -1,11 +1,6 @@
 {
     "id": "composed",
     "initialValuation": {
-        "items": [
-            1,
-            2,
-            3
-        ],
         "pair": [
             3,
             "hi"

@@ -49,7 +49,7 @@ InconclusiveReason(..)
 where
 
 import Lattest.Model.Alphabet(TestChoice, IOAct, IOSymInteract)
-import Lattest.Model.Automaton ( StepSemantics,StepSemantics, AutIntrpr, After, IOAfter, ioAfter, stateConf, AutomatonException, STStdest, sanityCheckLTS,sanityCheckSTS )
+import Lattest.Model.Automaton ( StepSemantics,StepSemantics, AutIntrpr, After, IOAfter, ioAfter, stateConf, AutomatonException, STStdest, sanityCheckLTS,sanityCheckSTS, IntrpState )
 import Lattest.Model.BoundedMonad(BoundedConfiguration, isConclusive, isForbidden)
 import Lattest.Adapter.Adapter(Adapter(..), send, tryObserve)
 
@@ -219,7 +219,7 @@ instance RunTester () where
     | otherwise = runLTSTester intrpr
 
 instance RunTester STStdest where
-  type RunnableTester m loc q t STStdest act i o i' = (t ~ IOSymInteract i o, IOAfter m loc q t STStdest act, StepSemantics m loc q t STStdest act, Show loc, Show i, Show o, Show (m (STStdest, loc)), Ord loc, Foldable m, TestChoice i' act)
+  type RunnableTester m loc q t STStdest act i o i' = (t ~ IOSymInteract i o, IOAfter m loc q t STStdest act, StepSemantics m loc q t STStdest act, Show loc, Show i, Show o, Show (m (STStdest, loc)), Ord loc, Foldable m, TestChoice i' act, q ~ IntrpState loc)
   runTester intrpr
     | not (sanityCheckSTS intrpr) = error "check failed"
     | otherwise = runSTSTester intrpr

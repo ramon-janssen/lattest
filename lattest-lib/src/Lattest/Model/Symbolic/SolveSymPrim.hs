@@ -1,6 +1,5 @@
 {-# OPTIONS_HADDOCK hide, prune #-}
 {-# LANGUAGE GADTs #-}
-{-# LANGUAGE TypeApplications #-}
 {-# LANGUAGE BlockArguments #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE ViewPatterns #-}
@@ -68,8 +67,7 @@ solveAnySequential extraSolutions ((interact'@(SymInteract _ vars),guard):alph) 
     case maybeSolved of
         Nothing -> solveAnySequential extraSolutions alph
         Just solved -> return $ Just $ valuationToGateValue interact' solved
---data SymInteract g = SymInteract g [Variable]
---data GateValue g = GateValue g [Constant]
+
 valuationToGateValue :: SymInteract g -> Valuation -> GateValue g
 valuationToGateValue (SymInteract g' params) valuation =
     GateValue g' $ fmap (getValueForVar $ runValuation valuation) params

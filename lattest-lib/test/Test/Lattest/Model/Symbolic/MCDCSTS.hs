@@ -1,6 +1,7 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE QuasiQuotes #-}
 {-# LANGUAGE TypeApplications #-}
+{-# OPTIONS_GHC -Wno-name-shadowing #-}
 
 module Test.Lattest.Model.Symbolic.MCDCSTS (
     mcdcSTSTests
@@ -50,11 +51,11 @@ stsExampleMCDC guards =
     in automaton (atom 0) (Set.fromList [water, ok]) switches
 
 listVar :: Variable [(Integer, Integer)]
-listVar = Variable "listOfPair" (ListType (TupleType IntType IntType))
+listVar = InteractionVariable "listOfPair" (ListType (TupleType IntType IntType))
 
 -- | Stands for the element of 'listVar' that a condition is evaluated on.
 elemVar :: Variable (Integer, Integer)
-elemVar = Variable "a" (TupleType IntType IntType)
+elemVar = LocationVariable "a" (TupleType IntType IntType)
 
 testCompleteMCDC :: Test
 testCompleteMCDC = TestCase $ do
@@ -120,7 +121,7 @@ testCompleteMCDCExclusiveAtoms = TestCase $ do
     return ()
 
 pairVar :: Variable (Integer, Integer)
-pairVar = Variable "pair" (TupleType IntType IntType)
+pairVar = InteractionVariable "pair" (TupleType IntType IntType)
 
 stsExampleMCDC2 :: IOSTS FreeLattice Integer String String
 stsExampleMCDC2 =
@@ -231,8 +232,8 @@ testCompleteMCDCListLengths = TestCase $ do
 -- The condition is on the variable 'elemVar'.
 stsExampleMCDCForall :: Expr Bool -> IOSTS FreeLattice Integer String String
 stsExampleMCDCForall cond =
-    let iterator = Variable "forallIterator" BoolType
-        accumulator = Variable "forallAccumulator" BoolType
+    let iterator = InteractionVariable "forallIterator" BoolType
+        accumulator = InteractionVariable "forallAccumulator" BoolType
         forAll = sFoldr iterator accumulator (sVar iterator .&& sVar accumulator) sTrue (sMap elemVar cond (sVar listVar))
         water = SymInteract (In "water") [Some listVar]
         switches = \case
@@ -244,8 +245,8 @@ stsExampleMCDCForall cond =
 -- The condition is on the variable 'elemVar'.
 stsExampleMCDCExists :: Expr Bool -> IOSTS FreeLattice Integer String String
 stsExampleMCDCExists cond =
-    let iterator = Variable "existsIterator" BoolType
-        accumulator = Variable "existsAccumulator" BoolType
+    let iterator = InteractionVariable "existsIterator" BoolType
+        accumulator = InteractionVariable "existsAccumulator" BoolType
         exists = sFoldr iterator accumulator (sVar iterator .|| sVar accumulator) sFalse (sMap elemVar cond (sVar listVar))
         water = SymInteract (In "water") [Some listVar]
         switches = \case

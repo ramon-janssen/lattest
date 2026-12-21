@@ -40,14 +40,14 @@ import           Lattest.Model.BoundedMonad (BoundedMonad, MeetSemiLattice ((/\)
                                              ordReturn)
 import qualified Lattest.Model.Internal.MCDCGeneration as MCDC
 import           Lattest.Model.StandardAutomata (STS)
-import           Lattest.Model.Symbolic.Expr (Variable, freeVars, varType, (.&&), (.==), (.||))
+import           Lattest.Model.Symbolic.Expr (Variable, freeVars, varType, (.&&), (.==), (.||), assign')
 import           Lattest.Model.Symbolic.Internal.ExprDefs (Expr (Expr),
                                                             ExprConstraints,
                                                             ExprView (And, Const, Equal, Filter, Foldr, Gez, Length, Map, Not, Product, Sum, Var),
                                                             Type (BoolType), view, withExprConstraints)
 import qualified Lattest.Model.Symbolic.Internal.FreeMonoidX as FMX
 import           Lattest.Model.Symbolic.Internal.FreeMonoidX (distinctTermsT)
-import           Lattest.Model.Symbolic.Internal.ExprImpls (assign, noAssignment, reduce, sAnd, sConst, sFalse,
+import           Lattest.Model.Symbolic.Internal.ExprImpls (noAssignment, reduce, sAnd, sConst, sFalse,
                                                              sHead, sIfThenElse, sIsNonNegative, sLength, sNot,
                                                              sProduct, sSum, sTail, sTrue, sVar, subst)
 import           Lattest.Model.Symbolic.SolveSymPrim (isGuardSatisfiable)
@@ -164,7 +164,7 @@ replaceLengths value e = case e of
 -- substituted for the variable of the condition.
 elementConditions :: ExprConstraints a => Int -> Variable a -> ExprView Bool -> ExprView [a] -> [ExprView Bool]
 elementConditions n x cond xs =
-  [ view $ subst (assign x (sHead (iterate sTail (Expr xs) !! i)) noAssignment) (Expr cond) | i <- [0 .. n - 1] ]
+  [ view $ subst (assign' x (sHead (iterate sTail (Expr xs) !! i)) noAssignment) (Expr cond) | i <- [0 .. n - 1] ]
 
 {- |
     Open a guard for lists of length @n@. Each sub-expression that is not a
@@ -601,10 +601,10 @@ completeMCDCReportWith mode lengths domainGuards aut inputGates = do
       | split && selected gate = mval `ordBind` splitSwitch gate
       | otherwise              = mval
 
-    splitSwitch gate (STSLoc (guard, assign'), destLoc) = case rowsOf gate guard of
+    splitSwitch gate (STSLoc (guard, assign''), destLoc) = case rowsOf gate guard of
       Right rows -> case [ row | (row, True, _, _, _) <- rows ] of
-        []       -> ordReturn (stsTLoc sFalse assign', destLoc) -- the guard does not hold for any list of the given lengths
-        trueRows -> foldr1 (/\) [ ordReturn (stsTLoc row assign', destLoc) | row <- trueRows ]
+        []       -> ordReturn (stsTLoc sFalse assign'', destLoc) -- the guard does not hold for any list of the given lengths
+        trueRows -> foldr1 (/\) [ ordReturn (stsTLoc row assign'', destLoc) | row <- trueRows ]
       Left err   -> errorWithoutStackTrace $ "completeMCDC: " ++ err -- unreachable after 'checkGate'
 
 {- |

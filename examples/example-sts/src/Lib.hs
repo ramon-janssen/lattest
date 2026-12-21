@@ -25,8 +25,8 @@ import qualified Data.Set as Set
 import qualified Lattest.Model.Alphabet as Alph
 import qualified Lattest.Model.Automaton as Aut
 
-pvar = Variable "p" FloatType
-xvar = Variable "x" FloatType
+pvar = InteractionVariable "p" FloatType
+xvar = LocationVariable "x" FloatType
 
 stsExample :: IOSTS Det Int String String
 stsExample =

@@ -73,9 +73,9 @@ prop_latticeIsCNF :: (Ord a, Show a) => LatticeOp a -> Bool
 prop_latticeIsCNF l =
     let cnf = constructLattice l
         standard = constructLattice l
-        outcome = (cnfToLattice $ cnf) == standard
+        outcome = cnfToLattice cnf == standard
         message = "CNF:\n" ++ show cnf ++ "\n\nstandard:\n" ++ show standard ++ "\n\n"
-    in if outcome then True else Trace.trace message False
+    in outcome || Trace.trace message False
     where
     cnfToLattice :: BM.FreeLattice a -> FL.FreeLatticeSlow a
     cnfToLattice (BM.FreeLattice ls) = cnfToLattice' ls

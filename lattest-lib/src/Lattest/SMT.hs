@@ -31,7 +31,7 @@ module Lattest.SMT (
   sortOfEqualWith
 ) where
 
-import Data.SBV(constrain, SBV, SymVal (..), RCSet(..), Kind (..), Symbolic, QuantifiedBool (..))
+import Data.SBV(constrain, SBV, SymVal (..), RCSet(..), Symbolic, QuantifiedBool (..))
 import Data.SBV.Control( CheckSatResult, checkSat, Query)
 import qualified Data.SBV as SBV
 import qualified Data.SBV.Control as SBV
@@ -57,7 +57,6 @@ import Data.Constraint.Extras (Has(..))
 import Lattest.Model.Symbolic.Internal.ExprDefs (ExprType (..), ExprConstraints, freeVars', Expr (..), withExprNumConstraint)
 import qualified Data.SBV.Tuple as SBV
 import qualified Data.SBV.Either as SBV
-import Unsafe.Coerce (unsafeCoerce)
 import System.Random (RandomGen, genWord32)
 import Control.Exception (ErrorCall, Handler (..), catches)
 import System.IO (hPutStr, stderr)
@@ -358,17 +357,17 @@ sortOfEqualWith approxNonDoubles range l r = withExprConstraints (Expr l) $ case
                   And $ Set.fromList [ sortOfEqualWith approxNonDoubles range (First b l) (First b r)
                                      , sortOfEqualWith approxNonDoubles range (Second a l) (Second a r)]
   SumType a b -> withExprConstraints a $ withExprConstraints b $
-                  let v1 = Variable "eitherEqualityVarL" a
-                      v2 = Variable "eitherEqualityVarL" b
-                      v3 = Variable "eitherEqualityVarR" a
-                      v4 = Variable "eitherEqualityVarR" b
+                  let v1 = InteractionVariable "eitherEqualityVarL" a
+                      v2 = InteractionVariable "eitherEqualityVarL" b
+                      v3 = InteractionVariable "eitherEqualityVarR" a
+                      v4 = InteractionVariable "eitherEqualityVarR" b
                   in Either v1 v2
                       (Either v3 v4 (sortOfEqualWith approxNonDoubles range (Var v1) (Var v3)) (Const False) r)
                       (Either v3 v4 (Const False) (sortOfEqualWith approxNonDoubles range (Var v2) (Var v4)) r)
                       l
   ListType tp -> withExprConstraints tp $
-    let v1 = Variable "mapEqualityVar" (TupleType tp tp)
-        v2 = Variable "foldEqualityVar" BoolType
+    let v1 = InteractionVariable "mapEqualityVar" (TupleType tp tp)
+        v2 = InteractionVariable "foldEqualityVar" BoolType
     in And $ Set.fromList
       [ Foldr v1 v2 (And $ Set.fromList [Var v2, sortOfEqualWith approxNonDoubles range (First tp $ Var v1) (Second tp $ Var v1)]) (Const True) $ Zip tp tp l r
       , Equal IntType (Length tp l) (Length tp r)]
@@ -421,40 +420,4 @@ checkSatToSolveProblem = \case
   SBV.Unsat -> Unsat
   SBV.Unk -> Unknown
   SBV.DSat _ -> Unknown
-
-sbvModelToValuation :: SBVI.SMTModel -> Valuation
-sbvModelToValuation = Valuation . foldr f DMap.empty . SBVI.modelAssocs
-  where
-    f (varname, cv) = go cv $
-        \tp x -> DMap.insert (Variable varname tp) $ withExprConstraints tp $ Constant x
-
-    go :: SBVI.CV -> (forall t. Type t -> t -> r) -> r
-    go cv k = case cv of
-      SBVI.CV KBool _ -> k BoolType (SBVI.cvToBool cv)
-      SBVI.CV KUnbounded (SBVI.CInteger i) -> k IntType i
-      SBVI.CV KDouble (SBVI.CDouble d) -> k FloatType d
-      SBVI.CV KChar (SBVI.CChar c) -> k CharType c
-      SBVI.CV KString (SBVI.CString s) -> k (ListType CharType) s
-      SBVI.CV (KList t) (SBVI.CList xs) -> kindToType t $ \tp -> k (ListType tp) $
-        foldr (\x ys -> go (SBVI.CV t x) $ \_ y -> unsafeCoerce y:ys) [] xs
-      SBVI.CV (KTuple [k1, k2]) (SBVI.CTuple [x,y]) -> go (SBVI.CV k1 x) $ \t1 x' -> go (SBVI.CV k2 y) $ \t2 y' -> k (TupleType t1 t2) (x', y')
-      SBVI.CV (KTuple []) _ -> k UnitType ()
-      SBVI.CV (KADT "Either" _ [("Left", _), ("Right", [rk])]) (SBVI.CADT ("Left", [(k', x)])) -> kindToType rk $ \rty ->
-        go (SBVI.CV k' x) $ \tp y -> k (SumType tp rty) (Left y)
-      SBVI.CV (KADT "Either" _ [("Left", [lk]), ("Right", _)]) (SBVI.CADT ("Right", [(k', x)])) -> kindToType lk $ \lty ->
-        go (SBVI.CV k' x) $ \tp y -> k (SumType lty tp) (Right y)
-      SBVI.CV k' _ -> error $ "Couldn't convert " <> show cv <> ", with kind " <> show k'
-
-    -- needed to correctly type empty lists and sets
-    kindToType :: Kind -> (forall t. Type t -> r) -> r
-    kindToType kind k = case kind of
-      KBool -> k BoolType
-      KUnbounded -> k IntType
-      KDouble -> k FloatType
-      KChar -> k CharType
-      KString -> k $ ListType CharType
-      KList t -> kindToType t $ k . ListType
-      KTuple [k1, k2] -> kindToType k1 $ \t1 -> kindToType k2 $ \t2 -> k $ TupleType t1 t2
-      KTuple [] -> k UnitType
-      _ -> error $ "couldn't convert kind " <> show kind
 

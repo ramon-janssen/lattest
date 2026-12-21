@@ -6,6 +6,8 @@
 {-# LANGUAGE TypeApplications #-}
 {-# LANGUAGE ViewPatterns #-}
 {-# LANGUAGE FlexibleContexts #-}
+{-# OPTIONS_GHC -Wno-dodgy-imports -Wno-incomplete-patterns -Wno-x-partial #-}
+{- HLINT ignore "Use fmap" -}
 
 module Test.Lattest.Model.Symbolic.Expr (
 prop_evalSymbolic,
@@ -58,8 +60,6 @@ instance ConcreteGenExpr Integer where
         CM.liftM (Product IntType) (FM.fromListT <$> genList subexprSqrt)
         ]
         where
-        subexpr :: ConcreteGenExpr t => Gen (ExprView t)
-        subexpr = genExpr (n - 1)
         subexpr2 :: ConcreteGenExpr t => Gen (ExprView t)
         subexpr2 = genExpr $ (n `div` 2) - 1
         subexpr3 :: ConcreteGenExpr t => Gen (ExprView t)
@@ -106,14 +106,8 @@ instance ConcreteGenExpr Char where
         CM.liftM3 Ite subexpr3 subexpr3 subexpr3
         ]
         where
-        subexpr :: ConcreteGenExpr t => Gen (ExprView t)
-        subexpr = genExpr (n - 1)
-        subexpr2 :: ConcreteGenExpr t => Gen (ExprView t)
-        subexpr2 = genExpr $ (n `div` 2) - 1
         subexpr3 :: ConcreteGenExpr t => Gen (ExprView t)
         subexpr3 = genExpr $ (n `div` 3) - 1
-        subexprSqrt :: ConcreteGenExpr t => Gen (ExprView t)
-        subexprSqrt = genExpr (intSqrt n - 1)
     shrinkConst = shrink
 
 charExpr :: Gen Char
@@ -142,7 +136,7 @@ arbitraryVar t =
                     ListType x -> "[" ++ prefix x ++ "]"
                     TupleType x y -> "(" ++ prefix x ++ "," ++ prefix y ++ ")"
                     SumType x y -> "<" ++ prefix x ++ "," ++ prefix y ++ ">"
-    in CM.liftM (\n -> Var $ Variable (prefix t++n) t) (return <$> charExpr)
+    in CM.liftM (\n -> Var $ InteractionVariable (prefix t++n) t) (return <$> charExpr)
 
 type PropEvalSymbolic t = Expr t -> Bool
 
@@ -327,8 +321,8 @@ testQuantifiers =
   , mkTest (sForall v $ sVar v .>= 4 .|| sVar v .< 8, Maybe.isJust)
   ]
   where
-    v = Variable "foo" IntType
-    w = Variable "foo" BoolType
+    v = InteractionVariable "foo" IntType
+    w = InteractionVariable "foo" BoolType
     mkTest :: (Expr Bool, Maybe Valuation -> Bool) -> Test
     mkTest (expr, predicate) = TestCase $ do
       x <- solveGuardIO [] expr
@@ -357,7 +351,7 @@ testEvalNegativeModulo :: Test
 testEvalNegativeModulo = testEvalExpression ((-2) .% (-2)) "negative mod evaluates incorrectly"
 
 testSolveNegativeModulo :: Test
-testSolveNegativeModulo = testSolveExpression ((-2) .% (-2) .== sVar (Variable "ix" IntType))
+testSolveNegativeModulo = testSolveExpression ((-2) .% (-2) .== sVar (InteractionVariable "ix" IntType))
 
 newtype SomeType = ST (Some Type) deriving Show
 instance Arbitrary SomeType where

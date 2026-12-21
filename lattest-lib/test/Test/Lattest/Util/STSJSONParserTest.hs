@@ -1,4 +1,6 @@
 {-# LANGUAGE QuasiQuotes #-}
+{-# OPTIONS_GHC -Wno-unused-matches #-}
+{-# OPTIONS_GHC -Wno-name-shadowing #-}
 
 module Test.Lattest.Util.STSJSONParserTest
     ( testSTSJSONParserNominal
@@ -54,17 +56,17 @@ testSTSJSONParserNominal = TestCase $ do
             assertEqual "STS id" "STS1" id
             assertEqual "initial valuation"
                 (Valuation $
-                 DMap.insert (Variable "counter" IntType)  (Constant 5) $
-                 DMap.insert (Variable "label" (ListType CharType)) (Constant "") $
-                 DMap.insert (Variable "active" BoolType)  (Constant False) $
+                 DMap.insert (LocationVariable "counter" IntType)  (Constant 5) $
+                 DMap.insert (LocationVariable "label" (ListType CharType)) (Constant "") $
+                 DMap.insert (LocationVariable "active" BoolType)  (Constant False)
                  mempty)
                 valuation
             assertEqual "alphabet"
                 (Set.fromList
-                    [ SymInteract (In  "register")  [Some $ Variable "label_p"   (ListType CharType)]
-                    , SymInteract (In  "update")    [Some $ Variable "counter_p" IntType   ]
+                    [ SymInteract (In  "register")  [Some $ InteractionVariable "label_p"   (ListType CharType)]
+                    , SymInteract (In  "update")    [Some $ InteractionVariable "counter_p" IntType   ]
                     , SymInteract (Out "O1")        []
-                    , SymInteract (Out "confirm")   [Some $ Variable "counter_p" IntType   ]
+                    , SymInteract (Out "confirm")   [Some $ InteractionVariable "counter_p" IntType   ]
                     ])
                 (alphabet sts)
             assertBool failureMessage (expected == actual)
@@ -103,17 +105,17 @@ testSTSJSONParserNominalFloat = TestCase $ do
             assertEqual "STS id" "" id  -- no ID defined
             assertEqual "initial valuation"
                 (Valuation $
-                    DMap.insert (Variable "counter" FloatType)  (Constant 0.0) $
-                    DMap.insert (Variable "label"   (ListType CharType)) (Constant "") $
-                    DMap.insert (Variable "active"  BoolType)   (Constant False)
+                    DMap.insert (LocationVariable "counter" FloatType)  (Constant 0.0) $
+                    DMap.insert (LocationVariable "label"   (ListType CharType)) (Constant "") $
+                    DMap.insert (LocationVariable "active"  BoolType)   (Constant False)
                     mempty)
                 valuation
             assertEqual "alphabet"
                 (Set.fromList
-                    [ SymInteract (In  "register")  [Some $ Variable "label_p"   (ListType CharType)]
-                    , SymInteract (In  "update")    [Some $ Variable "counter_p" FloatType  ]
+                    [ SymInteract (In  "register")  [Some $ InteractionVariable "label_p"   (ListType CharType)]
+                    , SymInteract (In  "update")    [Some $ InteractionVariable "counter_p" FloatType  ]
                     , SymInteract (Out "O1")        []
-                    , SymInteract (Out "confirm")   [Some $ Variable "counter_p" FloatType  ]
+                    , SymInteract (Out "confirm")   [Some $ InteractionVariable "counter_p" FloatType  ]
                     ])
                 (alphabet sts)
             assertBool failureMessage (expected == actual)
