@@ -451,6 +451,13 @@ instance Show (Constant a) where
   show (Constant a) = show a
 instance (ExprConstraints a) => Read (Constant a) where
   readsPrec x y = withExprConstraints (typeOf @a undefined) $ first Constant <$> readsPrec x y
+instance (Num a, ExprConstraints a) => Num (Constant a) where
+  Constant a + Constant b = Constant (a+b)
+  Constant a * Constant b = Constant (a*b)
+  abs (Constant a) = Constant (abs a)
+  negate (Constant a) = Constant (negate a)
+  signum (Constant a) = Constant (signum a)
+  fromInteger i = Constant (fromInteger i)
 
 int :: Integer -> Some Constant
 int i = Some (Constant i)

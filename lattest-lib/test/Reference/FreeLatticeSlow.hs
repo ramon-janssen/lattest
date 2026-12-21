@@ -84,6 +84,13 @@ instance BooleanConfiguration FreeLatticeSlow where
         asExpr' (Var a') = a'
         asExpr' (x :\/: y) = asExpr' x E..|| asExpr' y
         asExpr' (x :/\: y) = asExpr' x E..&& asExpr' y
+    asBool (FreeLatticeSlow Top) = True
+    asBool (FreeLatticeSlow Bottom) = False
+    asBool (FreeLatticeSlow (Levitate a)) = asExpr' a
+        where
+        asExpr' (Var a') = a'
+        asExpr' (x :\/: y) = asExpr' x || asExpr' y
+        asExpr' (x :/\: y) = asExpr' x && asExpr' y
 
 instance Traversable FreeLatticeSlow where
   sequenceA (FreeLatticeSlow Bottom)       = pure $ FreeLatticeSlow Bottom

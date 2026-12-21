@@ -59,8 +59,7 @@ MeetSemiLattice,
 (\/),
 (/\),
 -- ** Mapping between lattices and boolean expressions
-BooleanConfiguration,
-asExpr,
+BooleanConfiguration(..),
 asDualExpr,
 -- ** 'Data.OrdMonad' re-export, for convenience.
 module OM,
@@ -283,14 +282,19 @@ class MeetSemiLattice a where
 
 class BooleanConfiguration m where -- TODO: possibly this class can be less ad-hoc, e.g. via some lattice-theoretic concept
     asExpr :: m (E.Expr Bool) -> E.Expr Bool
+    asBool :: m Bool -> Bool
 
 instance BooleanConfiguration Det where
     asExpr (Det q) = q
     asExpr ForbiddenDet = E.sFalse
     asExpr UnderspecDet = E.sTrue
+    asBool (Det q) = q
+    asBool ForbiddenDet = False
+    asBool UnderspecDet = True
 
 instance BooleanConfiguration FreeLattice where
     asExpr (FreeLattice x) = Set.foldr (E..&&) E.sTrue $ Set.map (Set.foldr (E..||) E.sFalse) x
+    asBool (FreeLattice x) = Set.foldr (&&) True $ Set.map (Set.foldr (||) False) x
 
 asDualExpr :: (OrdFunctor m, BooleanConfiguration m) => m (E.Expr Bool) -> E.Expr Bool
 asDualExpr m = E.sNot $ asExpr $ E.sNot OM.<#> m

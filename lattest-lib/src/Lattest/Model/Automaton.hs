@@ -71,7 +71,7 @@ where
 
 import Prelude hiding (lookup)
 
-import Lattest.Model.BoundedMonad(BoundedMonad, BoundedConfiguration, BooleanConfiguration, isForbidden, forbidden, underspecified, isSpecified)
+import Lattest.Model.BoundedMonad(BoundedMonad, BoundedConfiguration, BooleanConfiguration, isForbidden, forbidden, underspecified, isSpecified, asBool)
 import qualified Lattest.Model.BoundedMonad as BM
 import Lattest.Model.Alphabet(IOAct(In,Out),isOutput,IOSuspAct,Suspended(Quiescence),IFAct,InputAttempt(..),fromSuspended,asSuspended,fromInputAttempt,asInputAttempt,SuspendedIF,asSuspendedInputAttempt,fromSuspendedInputAttempt,
     SymInteract(..),IOSymInteract,GateValue(..), IOGateValue, IOSuspGateValue, IFGateValue, SuspendedIFGateValue, SymGuard, isOutputInteract, interactionGate, isInputInteract, isInput)
@@ -207,7 +207,7 @@ class (Ord t, Completable act, TransitionMapping t act, StateSemantics loc q) =>
         Find the syntactic transition that applies for the given semantic action value, or alternatively a move within the location.
         The function may be partial, following the given alphabet.
     -}
-    ioTakeTransition :: (BoundedMonad m, BooleanConfiguration m) => q -> Set t -> act -> (t -> m (tdest, loc)) -> IO (Move m t tdest loc)
+    ioTakeTransition :: (BM.OrdTraversable m, BoundedMonad m, BooleanConfiguration m) => q -> Set t -> act -> (t -> m (tdest, loc)) -> IO (Move m t tdest loc)
     ioTakeTransition q alph act trans' = return $ case asTransition alph act of
         Nothing -> LocationMove $ BM.ordReturn (asLoc q)
         Just t -> TransitionMove (t, trans' t)
@@ -506,7 +506,7 @@ instance (Ord g, TransitionMapping g g') => TransitionMapping (SymInteract g) (G
                               <> List.intercalate ", " (map (\(Some (Constant v)) -> show v) vals)
                               <> "]"
 
-instance (Completable (GateValue g'), Ord g, TransitionMapping g g') => TransitionSemantics loc (IntrpState loc) (SymInteract g) STStdest (GateValue g') where
+instance (Completable (GateValue g), Ord g) => TransitionSemantics loc (IntrpState loc) (SymInteract g) STStdest (GateValue g) where
 
 instance (Completable (GateValue g'), BoundedMonad m) => StepSemantics m loc (IntrpState loc) (SymInteract g) STStdest (GateValue g') where
     move (IntrpState _l1 stateValuation) gv@(GateValue _ gateVals) (Just (SymInteract _ gateVars, STSLoc (guard,assign))) l2 =
@@ -552,11 +552,19 @@ instance (Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (IOSymInte
      | otherwise = error $ "Quiescence transition with values encountered: " <> show vs
     ioTakeTransition q alph act m = return $ takeTransition q alph (fromSuspended <$> act) m
 
-hasSymbolicQuiescence :: (BoundedMonad m, BooleanConfiguration m) => Valuation -> Map (IOSymInteract i o) (m (STStdest, loc)) -> IO Bool
+hasSymbolicQuiescence :: (BM.OrdTraversable m, BoundedMonad m, BooleanConfiguration m) => Valuation -> Map (IOSymInteract i o) (m (STStdest, loc)) -> IO Bool
 hasSymbolicQuiescence stateVal m = do
     let syntacticallySpecifiedOutputs = filter (isOutputInteract . fst &&& not . isForbidden . snd) (Map.toList m)
-        outputsAndCombinedGuards = second (combineGuards . BM.ordMap (substituteInGuard stateVal . tdestlocToGuard)) <$> syntacticallySpecifiedOutputs
-    not <$> anyM (\(SymInteract _ vars, guard) -> isGuardSatisfiable vars guard) outputsAndCombinedGuards
+
+    -- old version, for testing, remove before merge:
+    --     outputsAndCombinedGuards = second (combineGuards . BM.ordMap (substituteInGuard stateVal . tdestlocToGuard)) <$> syntacticallySpecifiedOutputs
+    -- not <$> anyM (\(SymInteract _ vars, guard) -> isGuardSatisfiable vars guard) outputsAndCombinedGuards
+
+    -- new version:
+    areOutputsSatisfiable <- traverse
+      (\(SymInteract _ vars, mtdestloc) -> asBool <$> BM.ordTraverse (isGuardSatisfiable vars . substituteInGuard stateVal . tdestlocToGuard) mtdestloc)
+      syntacticallySpecifiedOutputs
+    return $ all not areOutputsSatisfiable
     where
     tdestlocToGuard (STSLoc (guard, _), _) = guard
 
