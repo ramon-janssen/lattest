@@ -447,8 +447,7 @@ instance FiniteMenu (IOAct i o) (IOSuspAct i o) where
     locationActions _ = [Out Quiescence]
 
 hasQuiescence :: BoundedMonad m => Map (IOAct i o) (m (tdest, loc)) -> Bool
-hasQuiescence m = _
--- hasQuiescence m = not $ any (isOutput . fst &&& not . isForbidden . snd) (Map.toList m)
+hasQuiescence m = not $ any (isOutput . fst &&& not . isForbidden . snd) (Map.toList m)
 
 -------------------
 -- input-failure --
@@ -544,7 +543,7 @@ instance (Ord g, TransitionMapping g g') => TransitionMapping (SymInteract g) (G
 -- (it'd be similar to removing the re-implementation of takeTransition from the quiescent and/or input-failured instances for LTSs)
 instance (Ord loc, Completable (GateValue g), Ord i, Ord o, STSFoo it loc i o i o, Act it i o ~ GateValue g) => TransitionSemantics it loc i o (GateValue g) where
 
-instance (BoundedMonad (M it), STSFoo it loc i o i' o') => StepSemantics it loc i o STStdest where -- m loc (IntrpState loc) (SymInteract g) STStdest (GateValue g') where
+instance (BoundedMonad (M it), STSFoo it loc i o i' o') => StepSemantics it loc i o STStdest where
   move (IntrpState _l1 stateValuation) gv@(GateValue _ gateVals) (Just (SymInteract _ gateVars, STSLoc (guard,assign))) l2 =
     let gateValuation = buildGateValuation gateVars gateVals
         -- valuation = Map.foldrWithKey (\x xval m -> insertIntoValuation x xval m) gateValuation stateValuation
