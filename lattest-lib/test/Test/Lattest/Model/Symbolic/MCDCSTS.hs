@@ -16,7 +16,7 @@ import Data.Some (Some (..))
 import qualified Control.Exception as Exception
 import qualified Text.RawString.QQ as QQ
 import Lattest.Model.Automaton(automaton, stsTLoc, prettyPrintIntrp)
-import Lattest.Model.StandardAutomata(interpretSTS, IOSTS, interpretSTSFree)
+import Lattest.Model.StandardAutomata(IOSTS, interpretSTSFree)
 import Lattest.Model.Alphabet(IOAct(..), SymInteract(..), GateValue(..))
 import Lattest.Model.BoundedMonad((/\), underspecified, FreeLattice, atom)
 import Lattest.Model.Symbolic.Expr

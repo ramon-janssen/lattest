@@ -20,8 +20,8 @@ import Lattest.Model.BoundedMonad
 import qualified Data.Map as Map (Map, insert, fromList)
 import Data.Maybe (fromJust)
 import Lattest.Adapter.StandardAdapters(Adapter,pureMealyAdapter, pureAdapter)
-import System.Random(mkStdGen)
-import Lattest.Model.StandardAutomata(interpretQuiescentConcrete, interpretQuiescentInputAttemptConcrete, detConcTransFromRel)
+import System.Random(mkStdGen, StdGen)
+import Lattest.Model.StandardAutomata(interpretQuiescentConcrete, interpretQuiescentInputAttemptConcrete, detConcTransFromRel, ConcreteSuspInputAttemptDet)
 import Lattest.Exec.StandardTestControllers
 
 
@@ -135,7 +135,7 @@ traceAdapter = pureMealyAdapter traceTrans traceOutput
     traceOutput (In _:_) Nothing = [Out Quiescence] -- the adapter is waiting for an input but doesn't receive one, so show a timeout.
     traceOutput (Out os:_) _ = [Out $ OutSusp os] -- potential race condition between the (Just i) and the output. Let the adapter win to pester the tester
 
--- testSelector :: TestController Det StateFDet StateFDet (IOAct IF OF) () (SuspendedIF IF OF) ((((StdGen, Int), [SuspendedIF IF OF]), Maybe (Det StateFDet)), Maybe (Det StateFDet)) (Maybe IF) (([SuspendedIF IF OF], Maybe (Det StateFDet)), Maybe (Det StateFDet))
+testSelector :: TestController ConcreteSuspInputAttemptDet StateFDet IF OF ((((StdGen, Int), [Act ConcreteSuspInputAttemptDet IF OF]), Maybe (M ConcreteSuspInputAttemptDet (Q ConcreteSuspInputAttemptDet StateFDet))), Maybe (M ConcreteSuspInputAttemptDet (Q ConcreteSuspInputAttemptDet StateFDet))) (Maybe IF) (([Act ConcreteSuspInputAttemptDet IF OF], Maybe (M ConcreteSuspInputAttemptDet (Q ConcreteSuspInputAttemptDet StateFDet))), Maybe (M ConcreteSuspInputAttemptDet (Q ConcreteSuspInputAttemptDet StateFDet)))
 testSelector = randomTestSelectorFromSeed 456 `untilCondition` stopAfterSteps 50
                 `observingOnly` traceObserver `andObserving` stateObserver `andObserving` inconclusiveStateObserver
 

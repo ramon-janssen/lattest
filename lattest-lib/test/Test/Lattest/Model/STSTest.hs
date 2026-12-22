@@ -8,6 +8,7 @@
 {-# LANGUAGE TypeApplications #-}
 {-# OPTIONS_GHC -Wno-name-shadowing #-}
 {-# OPTIONS_GHC -Wno-incomplete-patterns #-}
+{-# LANGUAGE TypeOperators #-}
 
 module Test.Lattest.Model.STSTest (
     testSTSHappyFlow,
@@ -75,7 +76,7 @@ import qualified Lattest.Adapter.Adapter as Adapter
 import Lattest.Adapter.StandardAdapters(pureAdapter, pureMealyAdapter)
 import Lattest.Exec.StandardTestControllers
 import Lattest.Exec.Testing(runSTSTester, Verdict(..), RunTester (..))
-import Lattest.Model.Automaton(after, AutIntrpr, stateConf,automaton,IntrpState(..),prettyPrintIntrp,stsTLoc,STStdest,alphabet,syntacticAutomaton,reachable)
+import Lattest.Model.Automaton(after, AutIntrpr, stateConf,automaton,IntrpState(..),prettyPrintIntrp,stsTLoc,STStdest,alphabet,syntacticAutomaton,reachable, Intrpr (..))
 import Lattest.Model.StandardAutomata( interpretSTS,IOSTS, sequentiallyAt, (|>), selfSequentiallyAt,CheckLoc(..), prependOutputChecks, (|>>), (//\\), (\\//), conjunctionAll, disjunctionAll, sequentiallyAtPruned, selfSequentiallyAtPruned, Pruned(..), IOSTSIntrp, IOSTSIntrpFree, interpretSTSFree, interpretSTSQuiescentInputAttempt)
 import Lattest.Model.Alphabet(IOAct(..), Suspended(..), SuspendedIF, SuspendedIFGateValue, δ, SymInteract(..), GateValue(..), gateValueAsIOAct, toIOGateValue, InputAttempt(..), IOSymInteract,interactionVars )
 import Lattest.Model.BoundedMonad(Det, (/\), (\/), underspecified, forbidden, FreeLattice, atom, disjunction, isSpecified, isAllowed, specifiedness, Specifiedness(..), ordReturn, (<#>))
@@ -1043,7 +1044,7 @@ genConstantForType _ = error "not used at other types"
 -- | Generate a concrete trace over a model's alphabet: pick interactions (and hence their symbolic parameters) from
 -- the syntactic automaton, then fill in a value for each parameter. Traces are kept short, both because the toy
 -- models are shallow and because the non-normalising FreeLatticeSlow configuration grows with the trace length.
--- genConcreteTrace :: STSIntrp m loc (IOAct String String) -> Gen [ConcreteStep]
+genConcreteTrace :: (T it i o ~ SymInteract g) => AutIntrpr it loc i o -> Gen [(SymInteract g, [Some Constant])]
 genConcreteTrace intrpr = do
     let alph = Set.toList $ alphabet $ syntacticAutomaton intrpr
     len <- choose (0, 4)

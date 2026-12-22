@@ -12,7 +12,7 @@ module Lattest.Util.LTSJSONWriter (
 ) where
 
 import Data.Aeson (object, (.=))
-import Lattest.Model.Alphabet (IOAct (..), isOutput, isInput, maybeFromInput, maybeFromOutput, isInputInteract, isOutputInteract)
+import Lattest.Model.Alphabet (IOAct (..), isOutput, isInput, maybeFromInput, maybeFromOutput)
 import Lattest.Model.Automaton (AutSyntax (..))
 import Lattest.Model.BoundedMonad
 import Lattest.Model.StandardAutomata (allLocations)

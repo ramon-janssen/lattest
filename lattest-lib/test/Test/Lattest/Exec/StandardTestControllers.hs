@@ -7,21 +7,23 @@ where
 
 import Test.HUnit hiding (Path, path)
 
-import Test.Lattest.Model.StandardAutomata(IF(..),OF(..),sf)
+import Test.Lattest.Model.StandardAutomata(IF(..),OF(..),sf, StateF)
 
 -- TODO prototype imports, (re)move or insert into alphabetical order
 import Lattest.Exec.StandardTestControllers
-import Lattest.Exec.Testing(Verdict(..), Verdict(Pass), runLTSTester)
+import Lattest.Exec.Testing(Verdict(..), Verdict(Pass), runLTSTester, TestController)
 import Lattest.Model.BoundedMonad(isConclusive, isForbidden)
-import Lattest.Model.StandardAutomata(interpretQuiescentInputAttemptFree)
+import Lattest.Model.StandardAutomata(interpretQuiescentInputAttemptFree, ConcreteSuspInputAttemptFree)
 import Lattest.Model.Alphabet(IOAct(..), Suspended(..), SuspendedIF, InputAttempt(..))
 import Lattest.Adapter.Adapter(Adapter(..))
-import System.Random(mkStdGen)
+import System.Random(mkStdGen, StdGen)
 import qualified Data.Map as Map (Map, fromList)
 import Lattest.Adapter.StandardAdapters(pureAdapter)
+import Lattest.Model.Automaton (Intrpr(..))
 
 nrSteps :: Int
 nrSteps = 50
+testSelector :: TestController ConcreteSuspInputAttemptFree StateF IF OF ((((StdGen, Int), [Act ConcreteSuspInputAttemptFree IF OF]), Maybe (M ConcreteSuspInputAttemptFree (Q ConcreteSuspInputAttemptFree StateF))), Maybe (M ConcreteSuspInputAttemptFree (Q ConcreteSuspInputAttemptFree StateF))) (Maybe IF) (([Act ConcreteSuspInputAttemptFree IF OF], Maybe (M ConcreteSuspInputAttemptFree (Q ConcreteSuspInputAttemptFree StateF))), Maybe (M ConcreteSuspInputAttemptFree (Q ConcreteSuspInputAttemptFree StateF)))
 testSelector = randomTestSelectorFromSeed 456 `untilCondition` stopAfterSteps nrSteps
                 `observingOnly` traceObserver `andObserving` stateObserver `andObserving` inconclusiveStateObserver
 
