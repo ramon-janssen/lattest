@@ -77,7 +77,7 @@ where
 
 import Prelude hiding (lookup)
 
-import Lattest.Model.BoundedMonad(BoundedMonad, BoundedConfiguration, BooleanConfiguration (..), isForbidden, forbidden, underspecified, isSpecified, asExpr, BoundedTraversable)
+import Lattest.Model.BoundedMonad(BoundedMonad, BoundedConfiguration, BooleanConfiguration (..), isForbidden, forbidden, underspecified, isSpecified, asExpr, BoundedTraversable, asDualExpr)
 import qualified Lattest.Model.BoundedMonad as BM
 import Lattest.Model.Alphabet(IOAct(In,Out),isOutput,IOSuspAct,Suspended(Quiescence),IFAct,InputAttempt(..),fromSuspended,asSuspended,fromInputAttempt,asInputAttempt,SuspendedIF,asSuspendedInputAttempt,fromSuspendedInputAttempt,
     SymInteract(..),IOSymInteract,GateValue(..), IOGateValue, IOSuspGateValue, IFGateValue, SuspendedIFGateValue, SymGuard, isOutputInteract, interactionGate, isInputInteract, isInput)
@@ -106,6 +106,8 @@ import Lattest.Model.Symbolic.Internal.ExprImpls (insertIntoValuation')
 import Data.Kind (Type)
 import Data.Type.Equality ((:~:)(..))
 import Data.GADT.Compare (GEq(..))
+import Control.Monad.Extra (anyM)
+import Data.Bifunctor (Bifunctor(..))
 
 type AllOrd loc i o = (Ord loc, Ord i, Ord o)
 
@@ -603,11 +605,8 @@ instance (Ord loc, Ord i, Ord o, STSFoo it loc i o i (Suspended o)) => IOTransit
 hasSymbolicQuiescence :: (BoundedTraversable m, BooleanConfiguration m) => Valuation -> Map (IOSymInteract i o) (m (STStdest, loc)) -> IO Bool
 hasSymbolicQuiescence stateVal m = do
     let syntacticallySpecifiedOutputs = filter (isOutputInteract . fst &&& not . isForbidden . snd) (Map.toList m)
-        -- whether or not quiescence is allowed is decided per atom, not on the formula.
-        -- Collapsing the formula before 'isGuardSatisfiable' would break `/\` and `\/`'s defining properties.
-        -- See e.g. `testLatticeSTSUnimplementable`, or Ramon's thesis section 4.5.1 for more details.
-    areOutputsSatisfiable <- traverse (\(SymInteract _ vars, mtdestloc) -> asBool <$> BM.ordTraverse (isGuardSatisfiable vars . substituteInGuard stateVal . tdestlocToGuard) mtdestloc) syntacticallySpecifiedOutputs
-    return $ all not areOutputsSatisfiable
+        outputsAndCombinedGuards = second (asDualExpr . BM.ordMap (substituteInGuard stateVal . tdestlocToGuard)) <$> syntacticallySpecifiedOutputs
+    not <$> anyM (\(SymInteract _ vars, guard) -> isGuardSatisfiable vars guard) outputsAndCombinedGuards
     where
     tdestlocToGuard (STSLoc (guard, _), _) = guard
 
