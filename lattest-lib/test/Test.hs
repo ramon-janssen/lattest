@@ -150,7 +150,7 @@ makeHUnitTests regenerate = do
         testCoverageCheckerIsExhaustive,
         testSTSJSONWriterComposedConjunction,
         testLatticeCoffeeSTS,
-        quiescenceTests,
+        ifqTests,
         testLTSJSONParserNominal,
         testLTSJSONParserMultipleInitial,
         testLTSJSONParserUnknownGate,
