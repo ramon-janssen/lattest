@@ -1,4 +1,5 @@
 {-# LANGUAGE FlexibleInstances #-}
+{- HLINT ignore "Redundant if" -}
 
 module Test.Lattest.Model.BoundedMonad (
 prop_latticeIsCNF,
@@ -74,7 +75,7 @@ prop_latticeIsCNF :: (Ord a, Show a) => LatticeOp a -> Bool
 prop_latticeIsCNF l =
     let cnf = constructLattice l
         standard = constructLattice l
-        outcome = (cnfToLattice $ cnf) == standard
+        outcome = cnfToLattice cnf == standard
         message = "CNF:\n" ++ show cnf ++ "\n\nstandard:\n" ++ show standard ++ "\n\n"
     in if outcome then True else Debug.Trace.trace message False
     where

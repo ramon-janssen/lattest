@@ -9,6 +9,7 @@ import Test.Lattest.Model.STSTest
 import Test.Lattest.Model.Symbolic.Expr
 import Test.Lattest.Model.Symbolic.MCDCSTS
 import Test.Lattest.Util.ModelParsingUtils
+import Test.Lattest.Util.LTSJSONParserTest
 import Test.Lattest.Util.STSJSONParserTest
 import Test.Lattest.Util.STSJSONWriterTest
 import Test.System.IO.Streams.Synchronized(prop_consumeBufferedWith, testConsumeBufferedWith,testConsumeBufferedWith_short, prop_jsonStream)
@@ -147,6 +148,11 @@ makeHUnitTests regenerate = do
         testSTSJSONParserGateIdDup,
         testCoverageCheckerIsExhaustive,
         testSTSJSONWriterComposedConjunction,
+        testLTSJSONParserNominal,
+        testLTSJSONParserMultipleInitial,
+        testLTSJSONParserUnknownGate,
+        testLTSJSONParserMissingSwitches,
+        testLTSJSONParserInvalidLocationId,
         testLatticeCoffeeSTS
         ]
         ++ testLatticeSTS

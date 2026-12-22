@@ -15,12 +15,15 @@ waitUntil,
 doAfter,
 -- * Encoding state in IO monads
 statefulIO,
-statefulIO'
+statefulIO',
+-- * Monadic Data.Map
+insertWithM
 )
 where
 
 import Control.Monad (void, unless, when)
 import GHC.Conc(newTVarIO, readTVar, writeTVar, atomically, STM, retry)
+import qualified Data.Map as Map
 
 -- | While-loop for monads. Any state passed between loop iterations should be carried by the monad.
 whileM :: (Monad m) => m Bool -> m () -> m ()
@@ -84,3 +87,13 @@ doAfter :: STM Bool -> STM a -> STM a
 doAfter condition action = do
     waitUntil condition
     action
+
+-- | Like Data.Map.insertWith, but on a monadic combination function.
+-- As insertWith, the function takes the old value as the first argument.
+insertWithM :: (Monad m, Ord k) => (a -> a -> m a) -> k -> a -> Map.Map k a -> m (Map.Map k a)
+insertWithM c k v m = case m Map.!? k of
+  Nothing -> pure $ Map.insert k v m
+  Just x -> do
+    y <- c x v
+    pure $ Map.insert k y m
+

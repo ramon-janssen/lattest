@@ -21,7 +21,7 @@ pvar, xvar :: Variable Double
 pvar = InteractionVariable "p" FloatType
 xvar = LocationVariable "x" FloatType
 
-stsExample :: IOSTS Det Double String String
+stsExample :: IOSTS Det Int String String
 stsExample =
     let p = sVar pvar
         x = sVar xvar
@@ -33,12 +33,11 @@ stsExample =
         okGuard = x .== p
         coffeeGuard = x .>= 15
         initConf = return 0
-        switches = \case
-          0 -> Map.fromList [(water, pure (Aut.stsTLoc waterGuard waterAssign, 1)),
-                              (coffee, pure (Aut.stsTLoc coffeeGuard noAssignment, 2))]
-          1 -> Map.fromList [(ok, pure (Aut.stsTLoc okGuard noAssignment, 0))]
-          2 -> Map.empty
-          _ -> error "unreachable"
+        Just switches = detSymTransFromRel
+          [(0,water,waterGuard,waterAssign,1)
+          ,(0,coffee,coffeeGuard,noAssignment,2)
+          ,(1,ok,okGuard,noAssignment,0)
+          ]
     in automaton initConf (Set.fromList [water,ok,coffee]) switches
 
 stsExampleInitAssign :: Valuation

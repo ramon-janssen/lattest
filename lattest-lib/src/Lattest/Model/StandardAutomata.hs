@@ -48,9 +48,14 @@ ioAlphabet,
 detConcTransFromRel,
 detConcTransFromMRel,
 detConcTransFromMaybeRel,
+detSymTransFromRel,
+detSymTransFromMRel,
+detSymTransFromMaybeRel,
 -- ** Non-Deterministic Transition Relations
 nonDetConcTransFromRel,
 nonDetConcTransFromMRel,
+nonDetSymTransFromRel,
+nonDetSymTransFromMRel,
 -- *** Alternating state configurations
 -- | Re-exports, so that test scripts don't need to import BoundedMonad separately
 FreeLattice,
@@ -133,6 +138,7 @@ import Lattest.SMT (Some)
 import System.IO.Unsafe (unsafePerformIO)
 import Lattest.Model.Symbolic.SolveSymPrim (isGuardSatisfiable)
 import Lattest.Exec.Testing (RunTester (..), runLTSTester, runSTSTester)
+import Lattest.Util.IOUtils (insertWithM)
 
 -- | construct an alphabet of input-output-actions (`IOAct`) from separate alphabets of inputs and outputs
 ioAlphabet :: (Traversable t, Ord i, Ord o) => t i -> t o -> Set.Set (IOAct i o)
@@ -143,14 +149,14 @@ ioAlphabet ti to = Set.fromList $ (In <$> toList ti) ++ (Out <$> toList to)
     Having multiple occurrences of a transition label is forbidden, i.e., leads to a Nothing result.
 -}
 detConcTransFromRel :: (Ord loc, Ord t) => [(loc, t, loc)] -> Maybe (loc -> Map t (Det ((), loc)))
-detConcTransFromRel = transFromRelWith combineDet vacuousTrans (\l () _ -> Det $ vacuousLoc l)
+detConcTransFromRel = transFromRelWith combineDet (\(l,t,l') -> (l,t, Det ((),l')))
 
 {- |
     Create a deterministic concrete transition relation from an explicit list of tuples, with the destination of transitions expressed as deterministic state
     configuration. Having multiple occurrences of a transition label is forbidden, i.e., leads to a Nothing result.
 -}
 detConcTransFromMRel :: (Ord loc, Ord t) => [(loc, t, Det loc)] -> Maybe (loc -> Map t (Det ((), loc)))
-detConcTransFromMRel = transFromRelWith combineDet vacuousTrans (\dl () _ -> fmap vacuousLoc dl)
+detConcTransFromMRel = transFromRelWith combineDet (\(l,t,dl) -> (l,t,((),)<$>dl))
 
 {- |
     Create a deterministic concrete transition relation from an explicit list of tuples, with the destination of transitions expressed as Just deterministic
@@ -158,9 +164,9 @@ detConcTransFromMRel = transFromRelWith combineDet vacuousTrans (\dl () _ -> fma
     i.e., leads to a Nothing result.
 -}
 detConcTransFromMaybeRel :: (Completable t, Ord loc, Ord t) => [(loc, t, Maybe loc)] -> Maybe (loc -> Map t (Det ((), loc)))
-detConcTransFromMaybeRel = transFromRelWith combineDet vacuousTrans $ \mLoc () t -> case mLoc of
-    Just loc -> vacuousLoc <$> Det loc
-    Nothing -> implicitDestination t
+detConcTransFromMaybeRel = transFromRelWith combineDet $ \(l,t,ml) -> (l,t,case ml of
+    Just loc -> Det ((),loc)
+    Nothing -> implicitDestination t)
 
 {- |
     Create a non-deterministic concrete transition relation from an explicit list of tuples, with the destination of transitions expressed as explicit states.
@@ -168,15 +174,7 @@ detConcTransFromMaybeRel = transFromRelWith combineDet vacuousTrans $ \mLoc () t
     between the destinations.
 -}
 nonDetConcTransFromRel :: (Ord loc, Ord t, BM.OrdMonad m, JoinSemiLattice (m ((), loc))) => [(loc, t, loc)] -> (loc -> Map t (m ((), loc)))
-nonDetConcTransFromRel = fromJust <$> transFromRelWith combineNonDet vacuousTrans (\l () _ -> BM.ordReturn $ vacuousLoc l)
-
-{- |
-    Create a non-deterministic symbolic transition relation from an explicit list of tuples, with the destination of transitions expressed as explicit states.
-    The state configuration must support non-determinism, and having multiple occurrences of a transition label is interpreted as non-deterministic choice
-    between the destinations.
--}
---nonDetSymbTransFromRel :: (Completable t, Ord loc, Ord t, Applicative m, JoinSemiLattice (m ((), loc))) => [(loc, t, tdest, loc)] -> (loc -> Map t (m (tdest, loc)))
---nonDetSymbTransFromRel = fromJust <$> transFromRelWith combineNonDet id (\l () _ -> pure $ vacuousLoc l)
+nonDetConcTransFromRel = fromJust <$> transFromRelWith combineNonDet (\(l,t,l') -> (l,t,BM.ordReturn ((), l')))
 
 {- |
     Create a concrete transition relation from an explicit list of tuples, with the destination of transitions expressed as non-deterministic state
@@ -184,41 +182,113 @@ nonDetConcTransFromRel = fromJust <$> transFromRelWith combineNonDet vacuousTran
     as non-deterministic choice between the destinations.
 -}
 nonDetConcTransFromMRel :: (Ord loc, Ord t, BM.OrdMonad m, JoinSemiLattice (m ((), loc))) => [(loc, t, m loc)] -> (loc -> Map t (m ((), loc)))
-nonDetConcTransFromMRel = fromJust <$> transFromRelWith combineNonDet vacuousTrans (\ndl () _ -> BM.ordMap vacuousLoc ndl)
+nonDetConcTransFromMRel = fromJust <$> transFromRelWith combineNonDet (\(l,t,ml) -> (l,t,BM.ordMap ((),) ml))
 
+{- |
+    Create a deterministic concrete transition relation from an explicit list of tuples, with the destination of transitions expressed as Just deterministic
+    states, where `Nothing` is mapped to either `forbidden` or `underspecified`, depending on the transition label. Having multiple occurrences of a transition label is forbidden,
+    i.e., leads to a Nothing result.
+-}
+nonDetConcTransFromMaybeRel
+  :: (Ord loc, Ord t, BM.OrdMonad m, JoinSemiLattice (m ((), loc)), Completable t, BoundedConfiguration m)
+  => [(loc, t, Maybe loc)] -> Maybe (loc -> Map t (m ((), loc)))
+nonDetConcTransFromMaybeRel = transFromRelWith combineNonDet $ \(l,t,ml) -> (l,t,case ml of
+    Just loc -> BM.ordReturn ((),loc)
+    Nothing -> implicitDestination t)
+
+{- |
+    Create a deterministic concrete transition relation from an explicit list of tuples, with the destination of transitions expressed as explicit states.
+    Having multiple occurrences of a transition label is forbidden, i.e., leads to a Nothing result.
+-}
+detSymTransFromRel :: (Ord loc, Ord t) => [(loc, t, SymGuard, VarModel, loc)] -> Maybe (loc -> Map t (Det (STStdest, loc)))
+detSymTransFromRel = transFromRelWith combineDet (\(l,t,g,a,l') -> (l,t, Det (STSLoc (g,a),l')))
+
+{- |
+    Create a deterministic concrete transition relation from an explicit list of tuples, with the destination of transitions expressed as deterministic state
+    configuration. Having multiple occurrences of a transition label is forbidden, i.e., leads to a Nothing result.
+-}
+detSymTransFromMRel :: (Ord loc, Ord t) => [(loc, t, SymGuard, VarModel, Det loc)] -> Maybe (loc -> Map t (Det (STStdest, loc)))
+detSymTransFromMRel = transFromRelWith combineDet (\(l,t,g,a,dl) -> (l,t,(STSLoc (g,a),)<$>dl))
+
+{- |
+    Create a deterministic concrete transition relation from an explicit list of tuples, with the destination of transitions expressed as Just deterministic
+    states, where `Nothing` is mapped to either `forbidden` or `underspecified`, depending on the transition label. Having multiple occurrences of a transition label is forbidden,
+    i.e., leads to a Nothing result.
+-}
+detSymTransFromMaybeRel :: (Completable t, Ord loc, Ord t) => [(loc, t, Maybe (SymGuard, VarModel, loc))] -> Maybe (loc -> Map t (Det (STStdest, loc)))
+detSymTransFromMaybeRel = transFromRelWith combineDet $ \(l,t,ml) -> (l,t,case ml of
+    Just (g,a,loc) -> Det (STSLoc (g,a),loc)
+    Nothing -> implicitDestination t)
+
+{- |
+    Create a non-deterministic concrete transition relation from an explicit list of tuples, with the destination of transitions expressed as explicit states.
+    The state configuration must support non-determinism, and having multiple occurrences of a transition label is interpreted as non-deterministic choice
+    between the destinations.
+-}
+nonDetSymTransFromRel :: (Ord loc, Ord t, BM.OrdMonad m, JoinSemiLattice (m (STStdest, loc))) => [(loc, t, SymGuard, VarModel, loc)] -> (loc -> Map t (m (STStdest, loc)))
+nonDetSymTransFromRel = fromJust <$> transFromRelWith combineNonDet (\(l,t,g,a,l') -> (l,t,BM.ordReturn (STSLoc (g,a), l')))
+
+{- |
+    Create a concrete transition relation from an explicit list of tuples, with the destination of transitions expressed as non-deterministic state
+    configuration. The state configuration must support non-determinism, and having multiple occurrences of a transition label is interpreted
+    as non-deterministic choice between the destinations.
+-}
+nonDetSymTransFromMRel :: (Ord loc, Ord t, BM.OrdMonad m, JoinSemiLattice (m (STStdest, loc))) => [(loc, t, m (SymGuard, VarModel,loc))] -> (loc -> Map t (m (STStdest, loc)))
+nonDetSymTransFromMRel = fromJust <$> transFromRelWith combineNonDet (\(l,t,ml) -> (l,t,BM.ordMap (\(g,a,l') -> (STSLoc (g,a),l')) ml))
+
+{- |
+    Create a deterministic concrete transition relation from an explicit list of tuples, with the destination of transitions expressed as Just deterministic
+    states, where `Nothing` is mapped to either `forbidden` or `underspecified`, depending on the transition label. Having multiple occurrences of a transition label is forbidden,
+    i.e., leads to a Nothing result.
+-}
+nonDetSymTransFromMaybeRel
+  :: (Ord loc, Ord t, BM.OrdMonad m, JoinSemiLattice (m (STStdest, loc)), Completable t, BoundedConfiguration m)
+  => [(loc, t, Maybe (SymGuard, VarModel, loc))] -> Maybe (loc -> Map t (m (STStdest, loc)))
+nonDetSymTransFromMaybeRel = transFromRelWith combineNonDet $ \(l,t,ml) -> (l,t,case ml of
+    Just (g,a,loc) -> BM.ordReturn (STSLoc (g,a),loc)
+    Nothing -> implicitDestination t)
+
+
+-- note: This got changed to Nothing because it wasn't used
+-- and we decided failing might be better in case of overlapping transitions.
+-- If a new usecase shows that \/ or /\ is a logical combination function here,
+-- feel free to change.
+-- TODO: change the comments which currently say that this does nondeterministic choice
 combineNonDet :: JoinSemiLattice a => a -> a -> Maybe a
-combineNonDet x y = Just $ x \/ y
+combineNonDet _ _ = Nothing -- Just $ x \/ y
 
 combineDet :: p1 -> p2 -> Maybe a
 combineDet _ _ = Nothing
 
-vacuousTrans :: (a, b, d) -> (a, b, (), d)
-vacuousTrans (a,b,c) = (a,b,(),c)
-
-vacuousLoc :: b -> ((), b)
-vacuousLoc l = ((), l)
-
 transFromRelWith :: (Ord loc, Ord t) =>
     (m (tdest, loc) -> m (tdest, loc) -> Maybe (m (tdest, loc))) -- the way of combining the monadic transitions resulting from two list elements, or Nothing if they cannot be combined
-    -> (te -> (loc, t, tdest, loc')) -- the way of creating a 4-tuple with all the transition info from a list element
-    -> (loc' -> tdest -> t -> m (tdest, loc)) -- the way of creating a monadic transition result from the transition info of a list element
+    -> (te -> (loc, t, m (tdest, loc))) -- the way of creating a transition from a list element
     -> [te] -- the transition relation in a list representation
     -> Maybe (loc -> Map t (m (tdest, loc))) -- a transition function, or Nothing if combining two monadic transitions failed
-transFromRelWith c' fe' f' trans = do
-    tMapMap <- foldr (addToMap c' fe' f') (Just Map.empty) trans -- map from locations to a map from transitions to Dets
+transFromRelWith c' f' trans = do
+    tMapMap <- foldr (addToMap c' f') (Just Map.empty) trans -- map from locations to a map from transitions to Dets
     Just $ \loc -> fromMaybe Map.empty $ loc `Map.lookup` tMapMap
     where
-    addToMap :: (Ord loc, Ord t) => (m (tdest, loc) -> m (tdest, loc) -> Maybe (m (tdest, loc))) -> (te -> (loc, t, tdest, loc')) -> (loc' -> tdest -> t -> m (tdest, loc)) -> te -> Maybe (Map loc (Map t (m (tdest, loc)))) -> Maybe (Map loc (Map t (m (tdest, loc))))
-    addToMap c fe f te maybeTMapMap = do
+    addToMap :: (Ord loc, Ord t)
+             => (m (tdest, loc)
+             -> m (tdest, loc)
+             -> Maybe (m (tdest, loc)))
+             -> (te -> (loc, t, m (tdest, loc)))
+             -> te
+             -> Maybe (Map loc (Map t (m (tdest, loc))))
+             -> Maybe (Map loc (Map t (m (tdest, loc))))
+    addToMap c f te maybeTMapMap = do
         tMapMap <- maybeTMapMap
-        let (loc, t, tdest, loc') = fe te
-        case loc `Map.lookup` tMapMap of
-            Just tMap -> case t `Map.lookup` tMap of
-                Nothing -> Just $ Map.insert loc (Map.insert t (f loc' tdest t) tMap) tMapMap
-                Just prevLoc -> do
-                    combinedLoc <- c prevLoc $ f loc' tdest t
-                    Just $ Map.insert loc (Map.insert t combinedLoc tMap) tMapMap
-            Nothing -> Just $ Map.insert loc (Map.singleton t (f loc' tdest t)) tMapMap
+        let (loc, t, x) = f te
+        insertWithM
+          (\tMap _ -> insertWithM
+                        c
+                        t
+                        x
+                        tMap)
+          loc
+          (Map.singleton t x)
+          tMapMap
 
 {- |
     Create a transition relation from a transition function. Warning: to use the resulting transition relation in an automaton, the function must be defined
