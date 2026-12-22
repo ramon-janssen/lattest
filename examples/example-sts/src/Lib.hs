@@ -43,7 +43,7 @@ stsExample =
 stsExampleInitAssign :: Valuation
 stsExampleInitAssign = Valuation $ DMap.singleton xvar (Constant 0)
 
-model :: SuspSTSIntrpDet Double String String
+model :: SuspSTSIntrpDet Int String String
 model = interpretSTSQuiescent stsExample stsExampleInitAssign
 
 run :: IO ()
