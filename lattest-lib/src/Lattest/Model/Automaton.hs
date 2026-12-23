@@ -154,7 +154,9 @@ mkAutomaton mqi transRel' = automaton mqi alph transRel'
   where
     alph = getAlph mempty (Set.fromList $ Foldable.toList mqi)
     getAlph :: Set.Set loc -> Set.Set loc -> Set.Set t
-    getAlph seen frontier = let
+    getAlph seen frontier
+     | null frontier = mempty
+     | otherwise = let
       newSeen = seen `Set.union` frontier
       transitions = frontier #>> (Set.fromList . Map.keys . transRel')
       locations = frontier #>> (Set.unions . Set.fromList . map (Set.fromList . map snd . Foldable.toList) . Map.elems . transRel')
