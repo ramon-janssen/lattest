@@ -25,7 +25,6 @@ import Lattest.Model.Symbolic.Expr
 import Lattest.Model.Symbolic.SolveSymPrim
 
 import qualified Data.Set as Set
-import qualified Debug.Trace as Trace
 import qualified Control.Monad as CM
 import Test.HUnit
 import Test.QuickCheck hiding (Some(..))
@@ -38,7 +37,7 @@ import Data.Maybe (isJust)
 import Data.GADT.Compare (GEq(..))
 import Data.GADT.Show (gread)
 import qualified Data.Maybe as Maybe
-
+import qualified Debug.Trace
 
 
 class ConcreteGenExpr t where
@@ -148,7 +147,7 @@ prop_evalSymbolic :: (Eq t, ConcreteEval t) => Expr t -> Bool
 prop_evalSymbolic e =
     let l = concreteEval e
         r = symbolicEval e
-    --in if l == r then True else Trace.trace ("concrete eval: " ++ show l ++ "\nsymbolic eval: " ++ show r ++ "\n") False
+    --in if l == r then True else Debug.Trace.trace ("concrete eval: " ++ show l ++ "\nsymbolic eval: " ++ show r ++ "\n") False
     in l == r
 
 symbolicEval :: Expr t -> Maybe t
@@ -167,7 +166,7 @@ prop_solveSymbolic guard = monadicIO $ do
             let val = substConst valuation guard
             in case concreteEval val of
                 Nothing -> return () -- we may generate an expression which can have an undefined value, e.g. division by zero, for which the SMT solver may pick an arbitrary valuation
-                Just sat -> Trace.trace ("[" ++ show valuation ++ "]" ++ show guard) $ assertWith sat ("Substituting solved value doesn't yield True for [" ++ show valuation ++ "] " ++ show guard)
+                Just sat -> Debug.Trace.trace ("[" ++ show valuation ++ "]" ++ show guard) $ assertWith sat ("Substituting solved value doesn't yield True for [" ++ show valuation ++ "] " ++ show guard)
 
 concreteEval :: ConcreteEval t => Expr t -> Maybe t
 concreteEval = concreteEval' . view

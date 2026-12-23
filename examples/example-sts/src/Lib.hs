@@ -7,24 +7,17 @@ import qualified Lattest.Model.Automaton as Aut
 import qualified Lattest.Model.Alphabet as Alph
 import           Lattest.Model.Alphabet(IOAct(In, Out))
 import           Lattest.Model.Symbolic.Expr
-import           Lattest.Model.Symbolic.SolveSTS
-import qualified Lattest.SMT as SMT
 import qualified Data.Set as Set
 import Lattest.Adapter.StandardAdapters
 import Lattest.Exec.StandardTestControllers
-import Lattest.Exec.Testing(TestController(..), Verdict(..), runSTSTester, Verdict(Pass))
-import Lattest.Model.Alphabet(IOAct(In, Out))
+import Lattest.Exec.Testing(runSTSTester)
 import Lattest.Model.BoundedMonad(Det)
 import Lattest.Model.StandardAutomata
-import Lattest.Model.Symbolic.Expr
 import Lattest.SMT
 import qualified Data.Dependent.Map as DMap
 import qualified Data.Map as Map
-import qualified Data.Maybe as Maybe
-import qualified Data.Set as Set
-import qualified Lattest.Model.Alphabet as Alph
-import qualified Lattest.Model.Automaton as Aut
 
+pvar, xvar :: Variable Double
 pvar = InteractionVariable "p" FloatType
 xvar = LocationVariable "x" FloatType
 
@@ -47,10 +40,11 @@ stsExample =
           ]
     in mkAutomaton initConf switches
 
+stsExampleInitAssign :: Valuation
 stsExampleInitAssign = Valuation $ DMap.singleton xvar (Constant 0)
 
+model :: SuspSTSIntrpDet Int String String
 model = interpretSTSQuiescent stsExample stsExampleInitAssign
-model' = interpretSTS stsExample stsExampleInitAssign
 
 run :: IO ()
 run = do
@@ -66,8 +60,11 @@ run = do
         probabilityOfWaitForOutput = 0.0
         randomSeed = 456
         extraSolutions = 10
-        testSelector = randomDataOrWaitForOutputTestSelectorFromSeed extraSolutions randomSeed probabilityOfWaitForOutput `untilCondition` stopAfterSteps nrSteps
-                        `observingOnly` traceObserver `andObserving` stateObserver `andObserving` inconclusiveStateObserver
+        testSelector = randomDataOrWaitForOutputTestSelectorFromSeed extraSolutions randomSeed probabilityOfWaitForOutput
+                        `untilCondition` stopAfterSteps nrSteps
+                        `observingOnly` traceObserver
+                        `andObserving` stateObserver
+                        `andObserving` inconclusiveStateObserver
     (verdict, (observed, maybeMq)) <- runSTSTester model testSelector adap
 
     putStrLn $ "verdict: " ++ show verdict
