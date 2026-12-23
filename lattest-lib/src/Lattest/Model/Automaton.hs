@@ -71,11 +71,11 @@ where
 
 import Prelude hiding (lookup)
 
-import Lattest.Model.BoundedMonad(BoundedMonad, BoundedConfiguration, BooleanConfiguration, isForbidden, forbidden, underspecified, isSpecified, asBool)
+import Lattest.Model.BoundedMonad(BoundedMonad, BoundedConfiguration, BooleanConfiguration, isForbidden, forbidden, underspecified, isSpecified, asBool, asDualExpr)
 import qualified Lattest.Model.BoundedMonad as BM
 import Lattest.Model.Alphabet(IOAct(In,Out),isOutput,IOSuspAct,Suspended(Quiescence),IFAct,InputAttempt(..),fromSuspended,asSuspended,fromInputAttempt,asInputAttempt,SuspendedIF,asSuspendedInputAttempt,fromSuspendedInputAttempt,
     SymInteract(..),IOSymInteract,GateValue(..), IOGateValue, IOSuspGateValue, IFGateValue, SuspendedIFGateValue, SymGuard, isOutputInteract, interactionGate, isInputInteract, isInput)
-import Lattest.Model.Symbolic.SolveSymPrim(combineGuards, substituteInGuard, evaluateGuard, isGuardSatisfiable)
+import Lattest.Model.Symbolic.SolveSymPrim(substituteInGuard, evaluateGuard, isGuardSatisfiable)
 import Lattest.Util.Utils((&&&), takeArbitrary)
 
 import Control.Exception(throw,Exception)
@@ -569,7 +569,7 @@ instance (Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (IOSymInte
             Just interact'@(SymInteract _ gateVars) ->
                 let gateVal = buildGateValuation gateVars gateVals
                     mtdestloc = m interact'
-                    guard = combineGuards $ tdestlocToGuard BM.<#> mtdestloc
+                    guard = asDualExpr $ tdestlocToGuard BM.<#> mtdestloc
                     guardVal = evaluateGuard $ substituteInGuard gateVal $ substituteInGuard stateVal guard
                 in return $ LocationMove $ if isSpecified mtdestloc && guardVal
                     then forbidden
@@ -594,7 +594,7 @@ instance (Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (IOSymInte
             Just interact'@(SymInteract _ gateVars) ->
                 let gateVal = buildGateValuation gateVars gateVals
                     mtdestloc = m interact'
-                    guard = combineGuards $ tdestlocToGuard BM.<#> mtdestloc
+                    guard = asDualExpr $ tdestlocToGuard BM.<#> mtdestloc
                     guardVal = evaluateGuard $ substituteInGuard gateVal $ substituteInGuard stateVal guard
                 in return $ LocationMove $ if isSpecified mtdestloc && guardVal
                     then forbidden
