@@ -67,6 +67,8 @@ instance (Ord a) => JoinSemiLattice (NonDet a) where
 instance BooleanConfiguration NonDet where
     asExpr (NonDet qs) = sOr qs
     asExpr UnderspecNonDet = sTrue
+    asBool (NonDet qs) = or qs
+    asBool UnderspecNonDet = True
 
 {- |
     Create a non-deterministic concrete transition relation from an explicit list of tuples, with the destination of transitions expressed as lists of locations,

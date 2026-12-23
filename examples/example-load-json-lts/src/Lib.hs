@@ -17,7 +17,7 @@ run = do
         Left  err -> error $ "failed to parse LTS JSON: " ++ err
         Right r   -> return r
 
-    let model = interpretQuiescentConcrete lts
+    let model = interpretQuiescentConcreteFree lts
 
     putStrLn "connecting to SUT..."
     let quiescenceMillis = 300
