@@ -5,7 +5,7 @@ module Lib
 
 import qualified Lattest.Model.Automaton as Aut
 import qualified Lattest.Model.Alphabet as Alph
-import           Lattest.Model.Alphabet(IOAct(In, Out))
+import           Lattest.Model.Alphabet(IOAct(In, Out), Suspended (..), GateValue (..))
 import           Lattest.Model.Symbolic.Expr
 import qualified Data.Set as Set
 import Lattest.Adapter.StandardAdapters
@@ -46,22 +46,32 @@ stsExampleInitAssign = Valuation $ DMap.singleton xvar (Constant 0)
 model :: SuspSTSIntrpDet Int String String
 model = interpretSTSQuiescent stsExample stsExampleInitAssign
 
+-- To speed up the CI; stop after we see 'coffee' (instead of observing a trailing list of delta's)
+stopOnCoffee :: StopCondition STSSuspDet Int String String ()
+stopOnCoffee = stopCondition () f
+  where
+    f () _ (GateValue (Out (OutSusp "coffee")) []) m = do
+      print m
+      return Nothing
+    f _ _ _ _ = return (Just ())
+
 run :: IO ()
 run = do
     putStrLn "connecting to SUT..."
-    let quiesenceMillis = 300
-    let delayMillis = 100
+    let quiesenceMillis = 600
+    let delayMillis = 150
      -- the adapter connects, with explicit typing because it should know how to parse incoming data
     adap <- connectJSONSocketAdapterAcceptingInputs >>= withQuiescenceMillis quiesenceMillis >>= withInputDelayMillis delayMillis >>= asSymbolicSuspAdapter
                  :: IO (Adapter (Alph.IOSuspGateValue String String) (Maybe (Alph.GateValue String)))
 
     putStrLn "starting test..."
     let nrSteps = 50
-        probabilityOfWaitForOutput = 0.0
+        probabilityOfWaitForOutput = 0.1
         randomSeed = 456
-        extraSolutions = 10
+        extraSolutions = 2
         testSelector = randomDataOrWaitForOutputTestSelectorFromSeed extraSolutions randomSeed probabilityOfWaitForOutput
                         `untilCondition` stopAfterSteps nrSteps
+                        `untilCondition` stopOnCoffee
                         `observingOnly` traceObserver
                         `andObserving` stateObserver
                         `andObserving` inconclusiveStateObserver
