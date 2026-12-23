@@ -7,6 +7,8 @@ and this project adheres to the
 [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
 ## Unreleased
+
+## 0.3 - 2026-12-23
 - Added helper functions to simplify automaton construction, such as mkAutomaton and constructing transitions from a list of tuples for STSs.
 - Added a parser from JSON for LTS automata, mirroring the format for STSs.
 - Split variables into Interaction and Location variables explicitly.
