@@ -332,7 +332,7 @@ stsConjunctionIFTest = TestCase do
         ]
       switchOneAndTwo' =
         [ (A, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, B))
-        , (B, SymInteract (In 1) [Some x], atom (sVar x .< 3, noAssignment, D) /\ atom (sVar x .> 2, noAssignment, D))
+        , (B, SymInteract (In 2) [Some x], atom (sVar x .< 3, noAssignment, D) /\ atom (sVar x .> 2, noAssignment, D))
         ]
       switchTwoAndForbidden =
         [ (A, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, B) /\ atom (sTrue, noAssignment, C))
@@ -348,7 +348,7 @@ stsConjunctionIFTest = TestCase do
   expectIFSTS switchBothOne     OneThenTwoFails
   expectIFSTS switchBothTwo   $ OneThenTwoSucceeds (atom D)
   expectIFSTS switchOneAndTwo $ OneThenTwoSucceeds (atom D)
-  expectIFSTS switchOneAndTwo'  OneThenTwoFails
+  expectIFSTS switchOneAndTwo'  $ OneThenTwoSucceeds (atom D)
   expectIFSTS switchTwoAndForbidden $ OneThenTwoSucceeds forbidden
   expectIFSTS switchTwoAndFalse     $ OneThenTwoSucceeds (atom D)
 
@@ -376,7 +376,7 @@ stsDisjunctionIFTest = TestCase do
         ]
       switchOneAndTwo' =
         [ (A, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, B))
-        , (B, SymInteract (In 1) [Some x], atom (sVar x .< 3, noAssignment, D) \/ atom (sVar x .> 2, noAssignment, D))
+        , (B, SymInteract (In 2) [Some x], atom (sVar x .< 3, noAssignment, D) \/ atom (sVar x .> 2, noAssignment, D))
         ]
       switchTwoAndForbidden =
         [ (A, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, B) \/ atom (sTrue, noAssignment, C))

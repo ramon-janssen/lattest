@@ -80,8 +80,6 @@ import Lattest.Util.Utils((&&&), takeArbitrary)
 
 import Control.Exception(throw,Exception)
 
-import Control.Arrow(second)
-
 import qualified Data.Foldable as Foldable
 import Data.Functor.Identity(Identity(Identity), runIdentity)
 import qualified Data.List as List
@@ -96,7 +94,6 @@ import Data.Some (Some (..))
 import Data.EqP (EqP(..))
 import qualified Data.Dependent.Map as DMap
 import Unsafe.Coerce (unsafeCoerce)
-import Control.Monad.Extra (anyM)
 import Lattest.Model.Symbolic.Internal.ExprDefs (fromConst, isLocationVar)
 import Lattest.Model.Symbolic.Internal.ExprImpls (insertIntoValuation')
 
