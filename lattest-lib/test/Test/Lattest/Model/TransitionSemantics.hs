@@ -5,10 +5,10 @@ module Test.Lattest.Model.TransitionSemantics
   where
 import Lattest.Model.Alphabet (IOAct(..), Suspended (..), SymInteract (..), IOSymInteract, SymGuard, GateValue (..), InputAttempt (..))
 import Lattest.Model.BoundedMonad
-import Lattest.Model.StandardAutomata (automaton, nonDetConcTransFromMRel, interpretQuiescentConcrete, nonDetSymTransFromMRel, interpretSTSQuiescent, interpretInputAttemptConcrete)
-import Lattest.Model.Automaton (after, AutIntrpr (..), IntrpState (..), IOAfter (..), prettyPrintIntrp)
+import Lattest.Model.StandardAutomata (automaton, nonDetConcTransFromMRel, interpretQuiescentConcrete, nonDetSymTransFromMRel, interpretSTSQuiescent, interpretInputAttemptConcrete, interpretSTSInputAttempt)
+import Lattest.Model.Automaton (after, AutIntrpr (..), IntrpState (..), IOAfter (..))
 import Test.HUnit.Base
-import Lattest.Model.Symbolic.Expr (Type(..), Variable (..), noAssignment, sTrue, VarModel, int, emptyValuation, sVar, (.<), (.>))
+import Lattest.Model.Symbolic.Expr (Type(..), Variable (..), noAssignment, sTrue, VarModel, int, emptyValuation, sVar, (.<), (.>), sFalse)
 import Data.Some (Some(..))
 
 ifqTests :: Test
@@ -30,6 +30,8 @@ inputfailureTests :: Test
 inputfailureTests = TestList
   [ ltsConjunctionIFTest
   , ltsDisjunctionIFTest
+  , stsConjunctionIFTest
+  , stsDisjunctionIFTest
   ]
 
 data ABCD = A | B | C | D deriving (Eq, Ord, Show)
@@ -265,16 +267,10 @@ ltsConjunctionIFTest = TestCase do
         , (B, In 2, forbidden)
         , (C, In 2, atom D)
         ]
-  print "ltsConjunctionIF"
-  print "1"
   expectIF switchBothOut     OneThenTwoFails
-  print "2"
   expectIF switchBothOne     OneThenTwoFails
-  print "3"
   expectIF switchBothTwo   $ OneThenTwoSucceeds (atom D)
-  print "4"
   expectIF switchOneAndTwo $ OneThenTwoSucceeds (atom D) -- the attempt from B goes to underspecified
-  print "5"
   expectIF switchTwoAndForbidden $ OneThenTwoSucceeds forbidden
 
 ltsDisjunctionIFTest :: Test
@@ -304,19 +300,102 @@ ltsDisjunctionIFTest = TestCase do
         , (B, In 2, forbidden)
         , (C, In 2, atom D)
         ]
-  print "ltsDisjunctionIF"
-  print "1"
   expectIF switchBothOut     OneThenTwoFails
-  print "2"
   expectIF switchBothOne     OneThenTwoFails
-  print "3"
   expectIF switchBothTwo   $ OneThenTwoSucceeds (atom D)
-  print "4"
   -- TODO: this shows that the setup is kinda weird; these two things mean the same thing right now
   expectIF switchOneAndTwo $ OneThenTwoFailsOrSucceeds underspecified
   expectIF switchOneAndTwo   OneThenTwoFails
-  print "5"
   expectIF switchTwoAndForbidden $ OneThenTwoSucceeds (atom D)
+
+stsConjunctionIFTest :: Test
+stsConjunctionIFTest = TestCase do
+  let switchBothOut =
+        [ (A, SymInteract (In  1) [Some x], atom (sTrue, noAssignment, B) /\ atom (sTrue, noAssignment, C))
+        , (B, SymInteract (Out 1) [Some x], atom (sTrue, noAssignment, D))
+        , (C, SymInteract (Out 2) [Some x], atom (sTrue, noAssignment, D))
+        ]
+      switchBothOne =
+        [ (A, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, B) /\ atom (sTrue, noAssignment, C))
+        , (B, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, D))
+        , (C, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, D))
+        ]
+      switchBothTwo =
+        [ (A, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, B) /\ atom (sTrue, noAssignment, C))
+        , (B, SymInteract (In 2) [Some x], atom (sTrue, noAssignment, D))
+        , (C, SymInteract (In 2) [Some x], atom (sTrue, noAssignment, D))
+        ]
+      switchOneAndTwo =
+        [ (A, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, B) /\ atom (sTrue, noAssignment, C))
+        , (B, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, D))
+        , (C, SymInteract (In 2) [Some x], atom (sTrue, noAssignment, D))
+        ]
+      switchOneAndTwo' =
+        [ (A, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, B))
+        , (B, SymInteract (In 1) [Some x], atom (sVar x .< 3, noAssignment, D) /\ atom (sVar x .> 2, noAssignment, D))
+        ]
+      switchTwoAndForbidden =
+        [ (A, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, B) /\ atom (sTrue, noAssignment, C))
+        , (B, SymInteract (In 2) [Some x], forbidden)
+        , (C, SymInteract (In 2) [Some x], atom (sTrue, noAssignment, D))
+        ]
+      switchTwoAndFalse =
+        [ (A, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, B) /\ atom (sTrue, noAssignment, C))
+        , (B, SymInteract (In 2) [Some x], atom (sFalse, noAssignment, D))
+        , (C, SymInteract (In 2) [Some x], atom (sTrue, noAssignment, D))
+        ]
+  expectIFSTS switchBothOut     OneThenTwoFails
+  expectIFSTS switchBothOne     OneThenTwoFails
+  expectIFSTS switchBothTwo   $ OneThenTwoSucceeds (atom D)
+  expectIFSTS switchOneAndTwo $ OneThenTwoSucceeds (atom D)
+  expectIFSTS switchOneAndTwo'  OneThenTwoFails
+  expectIFSTS switchTwoAndForbidden $ OneThenTwoSucceeds forbidden
+  expectIFSTS switchTwoAndFalse     $ OneThenTwoSucceeds (atom D)
+
+stsDisjunctionIFTest :: Test
+stsDisjunctionIFTest = TestCase do
+  let switchBothOut =
+        [ (A, SymInteract (In  1) [Some x], atom (sTrue, noAssignment, B) \/ atom (sTrue, noAssignment, C))
+        , (B, SymInteract (Out 1) [Some x], atom (sTrue, noAssignment, D))
+        , (C, SymInteract (Out 2) [Some x], atom (sTrue, noAssignment, D))
+        ]
+      switchBothOne =
+        [ (A, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, B) \/ atom (sTrue, noAssignment, C))
+        , (B, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, D))
+        , (C, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, D))
+        ]
+      switchBothTwo =
+        [ (A, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, B) \/ atom (sTrue, noAssignment, C))
+        , (B, SymInteract (In 2) [Some x], atom (sTrue, noAssignment, D))
+        , (C, SymInteract (In 2) [Some x], atom (sTrue, noAssignment, D))
+        ]
+      switchOneAndTwo =
+        [ (A, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, B) \/ atom (sTrue, noAssignment, C))
+        , (B, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, D))
+        , (C, SymInteract (In 2) [Some x], atom (sTrue, noAssignment, D))
+        ]
+      switchOneAndTwo' =
+        [ (A, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, B))
+        , (B, SymInteract (In 1) [Some x], atom (sVar x .< 3, noAssignment, D) \/ atom (sVar x .> 2, noAssignment, D))
+        ]
+      switchTwoAndForbidden =
+        [ (A, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, B) \/ atom (sTrue, noAssignment, C))
+        , (B, SymInteract (In 2) [Some x], forbidden)
+        , (C, SymInteract (In 2) [Some x], atom (sTrue, noAssignment, D))
+        ]
+      switchTwoAndFalse =
+        [ (A, SymInteract (In 1) [Some x], atom (sTrue, noAssignment, B) \/ atom (sTrue, noAssignment, C))
+        , (B, SymInteract (In 2) [Some x], atom (sFalse, noAssignment, D))
+        , (C, SymInteract (In 2) [Some x], atom (sTrue, noAssignment, D))
+        ]
+  expectIFSTS switchBothOut     OneThenTwoFails
+  expectIFSTS switchBothOne     OneThenTwoFails
+  expectIFSTS switchBothTwo   $ OneThenTwoSucceeds (atom D)
+  expectIFSTS switchOneAndTwo $ OneThenTwoFailsOrSucceeds underspecified
+  expectIFSTS switchOneAndTwo   OneThenTwoFails
+  expectIFSTS switchOneAndTwo'  OneThenTwoFails
+  expectIFSTS switchTwoAndForbidden $ OneThenTwoSucceeds (atom D)
+  expectIFSTS switchTwoAndFalse     $ OneThenTwoFailsOrSucceeds underspecified
 
 expectIF :: [(ABCD, IOAct Int Int, FreeLattice ABCD)] -> ExpectIF -> IO ()
 expectIF switches ex = do
@@ -325,8 +404,6 @@ expectIF switches ex = do
       intrprIn1 = after intrpr (In $ InputAttempt (1, True))
       intrprIn1In2Succ = after intrprIn1 (In $ InputAttempt (2, True))
       intrprIn1In2Fail = after intrprIn1 (In $ InputAttempt (2, False))
-  -- putStrLn $ prettyPrintIntrp intrpr
-  -- putStrLn $ prettyPrintIntrp intrprIn1
   case ex of
     -- how to express acceptance or rejection of a successful or failed input attempt?
     -- A succes that should be rejected leads to underspecified
@@ -344,5 +421,27 @@ expectIF switches ex = do
       assertEqual "Failure shouldn't be accepted: Impossible" forbidden (stateConf intrprIn1In2Fail)
     OneThenTwoFailsOrSucceeds m -> do
       assertEqual "Success should be accepted: both" m (stateConf intrprIn1In2Succ)
+      assertEqual "Failure should be accepted: both" underspecified (stateConf intrprIn1In2Fail)
+
+expectIFSTS :: [(ABCD, IOSymInteract Int Int, FreeLattice (SymGuard, VarModel, ABCD))] -> ExpectIF -> IO ()
+expectIFSTS switches ex = do
+  let syn = automaton (atom A) (map (`SymInteract` [Some x]) alphabet) (nonDetSymTransFromMRel switches)
+      initial = emptyValuation
+      intrpr = interpretSTSInputAttempt syn initial
+  intrprIn1 <- ioAfter intrpr (GateValue (In $ InputAttempt (1, True)) [int 1])
+  intrprIn1In2Succ <- ioAfter intrprIn1 (GateValue (In $ InputAttempt (2, True)) [int 1])
+  intrprIn1In2Fail <- ioAfter intrprIn1 (GateValue (In $ InputAttempt (2, False)) [int 1])
+  case ex of
+    OneThenTwoFails -> do
+      assertEqual "Success shouldn't be accepted" underspecified (stateConf intrprIn1In2Succ)
+      assertEqual "Failure should be accepted"    underspecified (stateConf intrprIn1In2Fail)
+    OneThenTwoSucceeds m -> do
+      assertEqual "Success should be accepted" (flip IntrpState emptyValuation <#> m) (stateConf intrprIn1In2Succ)
+      assertEqual "Failure shouldn't be accepted" forbidden (stateConf intrprIn1In2Fail)
+    OneThenTwoImpossible -> do
+      assertEqual "Success shouldn't be accepted: Impossible" underspecified (stateConf intrprIn1In2Succ)
+      assertEqual "Failure shouldn't be accepted: Impossible" forbidden (stateConf intrprIn1In2Fail)
+    OneThenTwoFailsOrSucceeds m -> do
+      assertEqual "Success should be accepted: both" (flip IntrpState emptyValuation <#> m) (stateConf intrprIn1In2Succ)
       assertEqual "Failure should be accepted: both" underspecified (stateConf intrprIn1In2Fail)
 

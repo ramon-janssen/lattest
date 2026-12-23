@@ -81,6 +81,8 @@ accessSequences,
 interpretSTS,
 SuspSTSIntrp,
 interpretSTSQuiescent,
+InputAttemptSTSIntrp,
+interpretSTSInputAttempt,
 SuspInputAttemptSTSIntrp,
 interpretSTSQuiescentInputAttemptConcrete,
 allLocations

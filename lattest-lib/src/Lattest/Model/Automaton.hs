@@ -555,12 +555,6 @@ instance (Ord i, Ord o) => IOTransitionSemantics loc (IntrpState loc) (IOSymInte
 hasSymbolicQuiescence :: (BM.OrdTraversable m, BoundedMonad m, BooleanConfiguration m) => Valuation -> Map (IOSymInteract i o) (m (STStdest, loc)) -> IO Bool
 hasSymbolicQuiescence stateVal m = do
     let syntacticallySpecifiedOutputs = filter (isOutputInteract . fst &&& not . isForbidden . snd) (Map.toList m)
-
-    -- old version, for testing, remove before merge:
-    --     outputsAndCombinedGuards = second (combineGuards . BM.ordMap (substituteInGuard stateVal . tdestlocToGuard)) <$> syntacticallySpecifiedOutputs
-    -- not <$> anyM (\(SymInteract _ vars, guard) -> isGuardSatisfiable vars guard) outputsAndCombinedGuards
-
-    -- new version:
     areOutputsSatisfiable <- traverse
       (\(SymInteract _ vars, mtdestloc) -> asBool <$> BM.ordTraverse (isGuardSatisfiable vars . substituteInGuard stateVal . tdestlocToGuard) mtdestloc)
       syntacticallySpecifiedOutputs
