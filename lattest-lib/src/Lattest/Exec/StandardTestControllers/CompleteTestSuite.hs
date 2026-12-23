@@ -39,7 +39,7 @@ import Lattest.Exec.Testing(TestController(..), runTester,Verdict)
 import Lattest.Model.Alphabet(IOAct(..), IOSuspAct, Suspended(..), asSuspended, SymInteract (..), IOSymInteract, IOGateValue, GateValue(..), SymGuard)
 import Lattest.Model.Automaton(AutIntrpr(..),AutSyntax (..), After, TransitionMapping (..), STStdest(..), IntrpState(..), buildGateValuation, evalBool, implicitDestination, Intrpr (..))
 import Lattest.Model.BoundedMonad( Det(..), asConjunction, FreeLattice, ordBind, ordReturn)
-import Lattest.Model.StandardAutomata(ConcreteSuspDetIntrpr, accessSequences, interpretQuiescentConcrete, allLocations, symStep, ConcreteSuspDet, STSFoo, STSFree, IOSTSIntrpFree)
+import Lattest.Model.StandardAutomata(ConcreteSuspDetIntrpr, accessSequences, interpretQuiescentConcrete, allLocations, symStep, ConcreteSuspDet, IsSTS, STSFree, IOSTSIntrpFree)
 import Lattest.Model.Symbolic.SolveSymPrim(substituteInGuard, isGuardSatisfiable, solveGuardAmong, valuationToGateValue)
 
 import Control.Monad (forM, (>=>), filterM)
@@ -314,7 +314,7 @@ prettyPrintInputCoverage enums fields icr = unlines $ concat
     grouped = Map.fromListWith (Map.unionWith (<>))
         [ (gate', Map.singleton guard [(varName v, prettyVal enums fields <$> Set.toList vals)]) | ICK gate' guard v :=> ICV _ vals <- DMap.toList icr ]
 
-observeInputCoverage :: (Show i, STSFoo it loc i o i o', M it ~ FreeLattice) => TestObserver it loc i o (InputCoverageReport i) (InputCoverageReport i)
+observeInputCoverage :: (Show i, IsSTS it loc i o i o', M it ~ FreeLattice) => TestObserver it loc i o (InputCoverageReport i) (InputCoverageReport i)
 observeInputCoverage = observer mempty update pure
   where
     update icr _ (GateValue (Out _) _) _ = pure icr

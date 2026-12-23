@@ -23,7 +23,7 @@ import Lattest.Model.Automaton (STStdest, AutIntrpr, IOAfter, StepSemantics, Int
 import Lattest.Model.Symbolic.Expr (Constant)
 import Lattest.Model.Symbolic.SolveSTS (OfflineTests, OnlyOrInconclusive, toTrace)
 import Data.Bifunctor (Bifunctor(..))
-import Lattest.Model.StandardAutomata (STSFoo)
+import Lattest.Model.StandardAutomata (IsSTS)
 
 
 data TestResult = TestResult
@@ -90,7 +90,7 @@ prettyTrace = map prettyOut
 {-|
     Append the given offline test to the given file as its pretty printed trace and verdict.
 -}
-appendTestTrace :: (STSFoo it loc i o i o, Show loc, IOAfter it loc i o (Tdest it), StepSemantics it loc i o STStdest, Show i, Show o, Show r)
+appendTestTrace :: (IsSTS it loc i o i o, Show loc, IOAfter it loc i o (Tdest it), StepSemantics it loc i o STStdest, Show i, Show o, Show r)
     => FilePath
     -> AutIntrpr it loc i o
     -> OfflineTests i o r

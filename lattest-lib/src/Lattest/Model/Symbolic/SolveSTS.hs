@@ -31,12 +31,12 @@ toTrace,
 SymIntrpState(..),
 indexExpr,
 indexVar,
-STSFoo
+IsSTS
 )
 where
 
 import Lattest.Model.Alphabet(SymInteract(..), GateValue(..), SymGuard, IOSymInteract, IOAct(..), IOGateValue)
-import Lattest.Model.Automaton ( stateConf,IntrpState(..), transRel, AutomatonException(ActionOutsideAlphabet), STStdest(STSLoc), syntacticAutomaton, alphabet, AutIntrpr, after, IOAfter, StepSemantics, Valuation(..),sanityCheckSTS, Tdest, Intrpr (..), STSFoo)
+import Lattest.Model.Automaton ( stateConf,IntrpState(..), transRel, AutomatonException(ActionOutsideAlphabet), STStdest(STSLoc), syntacticAutomaton, alphabet, AutIntrpr, after, IOAfter, StepSemantics, Valuation(..),sanityCheckSTS, Tdest, Intrpr (..), IsSTS)
 import Lattest.Model.BoundedMonad(asExpr, asDualExpr, Specifiedness (..))
 import qualified Lattest.Model.BoundedMonad as BM
 import Lattest.SMT ( Some(..) )
@@ -70,7 +70,7 @@ import Control.Monad.State (StateT (..), MonadTrans (..))
     generator and returns the new random generator state. The returned gate values for that interaction are picked randomly among the first solution
     and up to the given number of additional solutions.
 -}
-solveRandomInteraction :: (RandomGen r, Show i, Show o, Show loc, STSFoo it loc i o i' o')
+solveRandomInteraction :: (RandomGen r, Show i, Show o, Show loc, IsSTS it loc i o i' o')
                        => Int -> AutIntrpr it loc i o
                        -> (IOSymInteract i o -> Maybe (SymInteract g')) -> r -> IO (Maybe (GateValue g'), r)
 solveRandomInteraction extraSolutions intrpr subsetFunction = solveRandomInteractionWith extraSolutions intrpr (fmap (,sTrue) . subsetFunction)
@@ -80,7 +80,7 @@ solveRandomInteraction extraSolutions intrpr subsetFunction = solveRandomInterac
     their current values and the gate parameters. The solved gate values satisfy that guard as well. This can be used to steer the solver towards
     a specific switch, instead of towards any switch of the interaction.
 -}
-solveRandomInteractionWith :: (RandomGen r, Show i, Show o, Show loc, STSFoo it loc i o i' o')
+solveRandomInteractionWith :: (RandomGen r, Show i, Show o, Show loc, IsSTS it loc i o i' o')
                            => Int -> AutIntrpr it loc i o
                            -> (IOSymInteract i o -> Maybe (SymInteract g', SymGuard)) -> r -> IO (Maybe (GateValue g'), r)
 solveRandomInteractionWith extraSolutions intrpr subsetFunction r = do
@@ -89,7 +89,7 @@ solveRandomInteractionWith extraSolutions intrpr subsetFunction r = do
     runStateT (solveAnySequential extraSolutions interactionsWithGuards') r'
     where
     -- select the subset of gates according to the subsetFunction, together with the guards from the current state configuration according to the STS interpretation
-    selectInteractionsAndGuards :: (Show i, Show o, Show loc, STSFoo it loc i o i' o')
+    selectInteractionsAndGuards :: (Show i, Show o, Show loc, IsSTS it loc i o i' o')
       => AutIntrpr it loc i o
       -> (IOSymInteract i o
       -> Maybe (SymInteract g', SymGuard))
@@ -105,19 +105,19 @@ solveRandomInteractionWith extraSolutions intrpr subsetFunction r = do
 
 
 interactsToSpecifiedCondition
-  :: (Show i, Show o, Show loc, STSFoo it loc i o i' o')
+  :: (Show i, Show o, Show loc, IsSTS it loc i o i' o')
   => AutIntrpr it loc i o
   -> [IOSymInteract i o]
   -> SymGuard
 interactsToSpecifiedCondition = interactsToGuard asDualExpr
 
-interactsToAllowedCondition :: (Show i, Show o, Show loc, STSFoo it loc i o i' o')
+interactsToAllowedCondition :: (Show i, Show o, Show loc, IsSTS it loc i o i' o')
   => AutIntrpr it loc i o
   -> [IOSymInteract i o]
   -> SymGuard
 interactsToAllowedCondition = interactsToGuard asExpr
 
-interactsToGuard :: (Show i, Show o, Show loc, STSFoo it loc i o i' o')
+interactsToGuard :: (Show i, Show o, Show loc, IsSTS it loc i o i' o')
     => (M it SymGuard -> SymGuard)
     -> AutIntrpr it loc i o
     -> [IOSymInteract i o]
@@ -128,7 +128,7 @@ interactsToGuard f intrpr interacts = f (treeToGuard intrpr f interacts BM.<#> s
     map a symbolic execution tree to the path condition for a given sequence of interactions, where 
     the monadic branching at each step is collapsed with @f@.
 -}
-treeToGuard :: (Show i, Show o, Show loc, STSFoo it loc i o i' o')
+treeToGuard :: (Show i, Show o, Show loc, IsSTS it loc i o i' o')
     => AutIntrpr it loc i o
     -> (M it SymGuard
     -> SymGuard)
@@ -163,14 +163,14 @@ deriving instance (Ord i, Ord o, Ord loc, forall a. Ord a => Ord (m a)) => Eq (S
 deriving instance (Ord i, Ord o, Ord loc, forall a. Ord a => Ord (m a)) => Ord (SETree m i o loc)
 deriving instance (Show i, Show o, Show (SymIntrpState loc), forall a. Show a => Show (m a)) => Show (SETree m i o loc)
 
-seTree :: (STSFoo it loc i o i' o')
+seTree :: (IsSTS it loc i o i' o')
        => AutIntrpr it loc i o
        -> M it (SETree (M it) i o loc)
 seTree intrpr =
   let smlocs = intrpStateToSym BM.<#> stateConf intrpr
   in (seTree' intrpr . (0,)) BM.<#> smlocs
 seTree' :: forall i o loc it i' o'
-         . (STSFoo it loc i o i' o')
+         . (IsSTS it loc i o i' o')
         => AutIntrpr it loc i o
         -> (Int, SymIntrpState loc)
         -> SETree (M it) i o loc
@@ -257,7 +257,7 @@ giveOutputOffline (OfflineTests m _) (GateValue o os) = case m Map.!? o of
 
 offlineTests :: forall g loc i o state r it
               . (RandomGen g, Show i, Show o, Show loc
-                , IOAfter it loc i o (Tdest it), StepSemantics it loc i o (Tdest it), STSFoo it loc i o i o) -- TODO: support susp and input-failure
+                , IOAfter it loc i o (Tdest it), StepSemantics it loc i o (Tdest it), IsSTS it loc i o i o) -- TODO: support susp and input-failure
              => Int -- ^ the number of additional solutions to pick output values randomly from, besides the first one the SMT solver finds
              -> AutIntrpr      it loc i o
              -> TestController it loc i o state (GateValue i) r
@@ -319,7 +319,7 @@ offlineTests extraSolutions intrpr tc inputforbidden
 
 -- | Given an OfflineTests, checks whether it is a trace (no branching), and returns it together with its verdict.
 -- For outputs, it returns both the given output and the starting location.
-toTrace :: (IOAfter it loc i o (Tdest it), StepSemantics it loc i o (Tdest it), STSFoo it loc i o i o)
+toTrace :: (IOAfter it loc i o (Tdest it), StepSemantics it loc i o (Tdest it), IsSTS it loc i o i o)
         => AutIntrpr      it loc i o
         -> OfflineTests i o r
         -> Maybe ([IOAct (GateValue i) (o, OnlyOrInconclusive, [Some Constant], M it (IntrpState loc))], r)

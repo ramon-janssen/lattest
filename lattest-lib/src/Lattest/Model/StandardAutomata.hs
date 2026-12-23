@@ -92,7 +92,7 @@ interpretInputAttemptConcreteFree,
 interpretQuiescentInputAttemptFree,
 STS,
 IOSTS,
-STSFoo,
+IsSTS,
 IOSTSIntrp,
 accessSequences,
 STSDet,
@@ -133,7 +133,7 @@ import Data.Set (Set)
 import Data.Bifunctor (Bifunctor(..))
 import Lattest.Model.Symbolic.Expr
 import qualified Data.List as List
-import Lattest.Model.Symbolic.SolveSTS (indexExpr, indexVar, STSFoo)
+import Lattest.Model.Symbolic.SolveSTS (indexExpr, indexVar, IsSTS)
 import Lattest.SMT (Some)
 import System.IO.Unsafe (unsafePerformIO)
 import Lattest.Model.Symbolic.SolveSymPrim (isGuardSatisfiable)
@@ -170,16 +170,14 @@ detConcTransFromMaybeRel = transFromRelWith combineDet $ \(l,t,ml) -> (l,t,case 
 
 {- |
     Create a non-deterministic concrete transition relation from an explicit list of tuples, with the destination of transitions expressed as explicit states.
-    The state configuration must support non-determinism, and having multiple occurrences of a transition label is interpreted as non-deterministic choice
-    between the destinations.
+    The state configuration must support non-determinism.
 -}
 nonDetConcTransFromRel :: (Ord loc, Ord t, BM.OrdMonad m, JoinSemiLattice (m ((), loc))) => [(loc, t, loc)] -> (loc -> Map t (m ((), loc)))
 nonDetConcTransFromRel = fromJust <$> transFromRelWith combineNonDet (\(l,t,l') -> (l,t,BM.ordReturn ((), l')))
 
 {- |
     Create a concrete transition relation from an explicit list of tuples, with the destination of transitions expressed as non-deterministic state
-    configuration. The state configuration must support non-determinism, and having multiple occurrences of a transition label is interpreted
-    as non-deterministic choice between the destinations.
+    configuration. The state configuration must support non-determinism.
 -}
 nonDetConcTransFromMRel :: (Ord loc, Ord t, BM.OrdMonad m, JoinSemiLattice (m ((), loc))) => [(loc, t, m loc)] -> (loc -> Map t (m ((), loc)))
 nonDetConcTransFromMRel = fromJust <$> transFromRelWith combineNonDet (\(l,t,ml) -> (l,t,BM.ordMap ((),) ml))
@@ -222,16 +220,14 @@ detSymTransFromMaybeRel = transFromRelWith combineDet $ \(l,t,ml) -> (l,t,case m
 
 {- |
     Create a non-deterministic concrete transition relation from an explicit list of tuples, with the destination of transitions expressed as explicit states.
-    The state configuration must support non-determinism, and having multiple occurrences of a transition label is interpreted as non-deterministic choice
-    between the destinations.
+    The state configuration must support non-determinism.
 -}
 nonDetSymTransFromRel :: (Ord loc, Ord t, BM.OrdMonad m, JoinSemiLattice (m (STStdest, loc))) => [(loc, t, SymGuard, VarModel, loc)] -> (loc -> Map t (m (STStdest, loc)))
 nonDetSymTransFromRel = fromJust <$> transFromRelWith combineNonDet (\(l,t,g,a,l') -> (l,t,BM.ordReturn (STSLoc (g,a), l')))
 
 {- |
     Create a concrete transition relation from an explicit list of tuples, with the destination of transitions expressed as non-deterministic state
-    configuration. The state configuration must support non-determinism, and having multiple occurrences of a transition label is interpreted
-    as non-deterministic choice between the destinations.
+    configuration. The state configuration must support non-determinism.
 -}
 nonDetSymTransFromMRel :: (Ord loc, Ord t, BM.OrdMonad m, JoinSemiLattice (m (STStdest, loc))) => [(loc, t, m (SymGuard, VarModel,loc))] -> (loc -> Map t (m (STStdest, loc)))
 nonDetSymTransFromMRel = fromJust <$> transFromRelWith combineNonDet (\(l,t,ml) -> (l,t,BM.ordMap (\(g,a,l') -> (STSLoc (g,a),l')) ml))
@@ -249,11 +245,10 @@ nonDetSymTransFromMaybeRel = transFromRelWith combineNonDet $ \(l,t,ml) -> (l,t,
     Nothing -> implicitDestination t)
 
 
--- note: This got changed to Nothing because it wasn't used
+-- note: This got changed to Nothing because no examples/tests used the implicit choice,
 -- and we decided failing might be better in case of overlapping transitions.
--- If a new usecase shows that \/ or /\ is a logical combination function here,
+-- If a new usecase shows that \/ or /\ is a natural way to combine transitions implicitly,
 -- feel free to change.
--- TODO: change the comments which currently say that this does nondeterministic choice
 combineNonDet :: JoinSemiLattice a => a -> a -> Maybe a
 combineNonDet _ _ = Nothing -- Just $ x \/ y
 
@@ -1101,7 +1096,7 @@ pruneSwitchesAt locVars symStates locs trans = Map.fromList [ (l1, pruneAt l1) |
 
     Returns both the pruned sequentially composed automaton, and a list of pruned switchs (if any).
 -}
-sequentiallyAtPruned :: forall loc1 loc2 it i o i' o'. (M it ~ FreeLattice, Ord loc1, Ord loc2, Show loc1, Ord i, Ord o, STSFoo it loc1 i o i' o', STSFoo it (Either loc1 loc2) i o i' o')
+sequentiallyAtPruned :: forall loc1 loc2 it i o i' o'. (M it ~ FreeLattice, Ord loc1, Ord loc2, Show loc1, Ord i, Ord o, IsSTS it loc1 i o i' o', IsSTS it (Either loc1 loc2) i o i' o')
   => AutIntrpr it loc1 i o
   -> [loc1]
   -> AutSyntax FreeLattice loc2 (IOSymInteract i o) STStdest
@@ -1183,7 +1178,7 @@ sequentiallyAtPruned (AutInterpretation stateconf1 sts1) mergeLocs sts2 = locs1 
 
 infixl 1 `sequentiallyPruned`
 -- | Sequentially compose two automata at all sink locations of the first (with pruning). Throws an error if the first automaton does not have any sink locations.
-sequentiallyPruned :: (Ord loc1, Ord loc2, Show loc1, Ord i, Ord o, STSFoo it loc1 i o i' o', STSFoo it (Either loc1 loc2) i o i' o', M it ~ FreeLattice)
+sequentiallyPruned :: (Ord loc1, Ord loc2, Show loc1, Ord i, Ord o, IsSTS it loc1 i o i' o', IsSTS it (Either loc1 loc2) i o i' o', M it ~ FreeLattice)
   => AutIntrpr it loc1 i o
   -> AutSyntax FreeLattice loc2 (IOSymInteract i o) STStdest
   -> (AutIntrpr it (Either loc1 loc2) i o, [Pruned loc1 loc2 (IOSymInteract i o)])

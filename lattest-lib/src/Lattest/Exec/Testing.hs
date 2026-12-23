@@ -85,8 +85,6 @@ data InconclusiveReason = AutomatonException AutomatonException | OutputNotInOff
     Results can be used to record additional information that the tester is interested in, depending on the controller implementation.
     For example, the actions observed during a testing experiment, or whether certain coverage criteria were achieved during the experiment.
 -}
--- data TestController it loc i o state r = TestController {
--- data TestController it loc i o state i r = TestController {
 data TestController it loc i o state i' r = TestController {
     -- | Any state that the controller needs for its decision making duties.
     testControllerState :: state,

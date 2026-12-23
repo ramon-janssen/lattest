@@ -71,7 +71,7 @@ prettyPrintIntrp,
 sanityCheckLTS,
 sanityCheckSTS,
 Intrpr(..), PropagatesShowAndOrd,
-STSFoo, LTSFoo, AllOrd
+IsSTS, IsLTS, AllOrd
 )
 where
 
@@ -112,10 +112,10 @@ import Data.Bifunctor (Bifunctor(..))
 type AllOrd loc i o = (Ord loc, Ord i, Ord o)
 
 -- | Any of the STS versions
-type STSFoo it loc i o i' o' = (Intrpr it, Tdest it ~ STStdest, T it i o ~ IOSymInteract i o, Q it loc ~ IntrpState loc, Act it i o ~ IOGateValue i' o', AllOrd loc i o)
+type IsSTS it loc i o i' o' = (Intrpr it, Tdest it ~ STStdest, T it i o ~ IOSymInteract i o, Q it loc ~ IntrpState loc, Act it i o ~ IOGateValue i' o', AllOrd loc i o)
 
 -- | Any of the LTS versions
-type LTSFoo it loc i o = (Intrpr it, Tdest it ~ (), T it i o ~ IOAct i o, Q it loc ~ loc, Ord loc)
+type IsLTS it loc i o = (Intrpr it, Tdest it ~ (), T it i o ~ IOAct i o, Q it loc ~ loc, Ord loc)
 
 ------------
 -- syntax --
@@ -415,7 +415,7 @@ specifiedMenu aut = [act | act <- actionMenu $ syntacticAutomaton aut, isSpecifi
 instance TransitionMapping act act where
     asTransition _ = Just
 
-instance (Ord loc, Ord act, act ~ IOAct i o, act ~ Act it i o, LTSFoo it loc i o) => TransitionSemantics it loc i o (IOAct i o)
+instance (Ord loc, Ord act, act ~ IOAct i o, act ~ Act it i o, IsLTS it loc i o) => TransitionSemantics it loc i o (IOAct i o)
 
 instance FiniteMenu act act where
     asActions t = [t]
@@ -424,7 +424,7 @@ instance FiniteMenu act act where
 instance Ord q => StateSemantics q q where
     asLoc = id
 
-instance (BoundedMonad (M it), LTSFoo it loc i o)
+instance (BoundedMonad (M it), IsLTS it loc i o)
         => StepSemantics it loc i o () where
     move _ _ _ = BM.ordReturn
 
@@ -439,7 +439,7 @@ instance TransitionMapping (IOAct i o) (IOSuspAct i o) where
     asTransition _ (Out Quiescence) = Nothing
     asTransition _ other = Just $ fromSuspended other
 
-instance (Ord q, Ord i, Ord o, Act it i o ~ IOSuspAct i o, LTSFoo it q i o) => TransitionSemantics it q i o (IOSuspAct i o) where
+instance (Ord q, Ord i, Ord o, Act it i o ~ IOSuspAct i o, IsLTS it q i o) => TransitionSemantics it q i o (IOSuspAct i o) where
     -- TODO this takeTransition only detects plain 'forbidden', not if hidden in e.g. symbolic locations
     takeTransition loc alph (Out Quiescence) m = LocationMove $ if hasQuiescence (Map.fromSet m alph) then BM.ordReturn loc else forbidden
     takeTransition _ _ act m = TransitionMove (fromSuspended act, m $ fromSuspended act)
@@ -459,7 +459,7 @@ instance TransitionMapping (IOAct i o) (IFAct i o) where
     asTransition _ (In (InputAttempt(_, False))) = Nothing
     asTransition _ other = Just $ fromInputAttempt other
 
-instance (Ord q, Ord i, Ord o, Act it i o ~ IFAct i o, LTSFoo it q i o) => TransitionSemantics it q i o (IFAct i o) where
+instance (Ord q, Ord i, Ord o, Act it i o ~ IFAct i o, IsLTS it q i o) => TransitionSemantics it q i o (IFAct i o) where
     -- TODO this takeTransition only detects plain 'forbidden', not if hidden in e.g. symbolic locations
     takeTransition _ _ (In (InputAttempt(i, False))) m =
         let mtdestloc = m $ In i
@@ -481,7 +481,7 @@ instance TransitionMapping (IOAct i o) (SuspendedIF i o) where
     asTransition _ (Out Quiescence) = Nothing
     asTransition _ other = Just $ fromSuspendedInputAttempt other
 
-instance (Ord loc, Ord i, Ord o, LTSFoo it loc i o, Act it i o ~ SuspendedIF i o) => TransitionSemantics it loc i o (SuspendedIF i o) where
+instance (Ord loc, Ord i, Ord o, IsLTS it loc i o, Act it i o ~ SuspendedIF i o) => TransitionSemantics it loc i o (SuspendedIF i o) where
     -- TODO this takeTransition only detects plain 'forbidden', not if hidden in e.g. symbolic locations
     takeTransition _ _ (In (InputAttempt(i, False))) m =
         let mtdestloc = m $ In i
@@ -545,9 +545,9 @@ instance (Ord g, TransitionMapping g g') => TransitionMapping (SymInteract g) (G
 -- note: This purposely does not use TransitionMapping (i.e. 'g' is IOAct i o),
 -- restricting it to STSs without quiescence and/or input-failure. Supporting those would typecheck, but not behave as intended
 -- (it'd be similar to removing the re-implementation of takeTransition from the quiescent and/or input-failured instances for LTSs)
-instance (Ord loc, Completable (GateValue g), Ord i, Ord o, STSFoo it loc i o i o, Act it i o ~ GateValue g) => TransitionSemantics it loc i o (GateValue g) where
+instance (Ord loc, Completable (GateValue g), Ord i, Ord o, IsSTS it loc i o i o, Act it i o ~ GateValue g) => TransitionSemantics it loc i o (GateValue g) where
 
-instance (BoundedMonad (M it), STSFoo it loc i o i' o') => StepSemantics it loc i o STStdest where
+instance (BoundedMonad (M it), IsSTS it loc i o i' o') => StepSemantics it loc i o STStdest where
   move (IntrpState _l1 stateValuation) gv@(GateValue _ gateVals) (Just (SymInteract _ gateVars, STSLoc (guard,assign))) l2 =
     let gateValuation = buildGateValuation gateVars gateVals
         -- valuation = Map.foldrWithKey (\x xval m -> insertIntoValuation x xval m) gateValuation stateValuation
@@ -582,13 +582,13 @@ evalBool valuation = fromConst . evalVal valuation
 --------------------
 -- STS without quiescence or input-failure
 --------------------
-instance (Ord loc, Ord i, Ord o, STSFoo it loc i o i o) => IOTransitionSemantics it loc i o (IOGateValue i o) where
+instance (Ord loc, Ord i, Ord o, IsSTS it loc i o i o) => IOTransitionSemantics it loc i o (IOGateValue i o) where
   ioTakeTransition q alph act m = return $ takeTransition @it q alph act m
 
 --------------------
 -- STS quiescence --
 --------------------
-instance (Ord loc, Ord i, Ord o, STSFoo it loc i o i (Suspended o)) => IOTransitionSemantics it loc i o (IOSuspGateValue i o) where
+instance (Ord loc, Ord i, Ord o, IsSTS it loc i o i (Suspended o)) => IOTransitionSemantics it loc i o (IOSuspGateValue i o) where
     -- TODO this takeTransition only detects plain 'forbidden', not if hidden in e.g. symbolic locations
     ioTakeTransition (IntrpState loc stateVal) alph (GateValue (Out Quiescence) vs) m
      | null vs = do
@@ -617,7 +617,7 @@ hasSymbolicQuiescence stateVal m = do
 -- Apparently, a failed input is a win for the SUT if it was not allowed, and a win for the tester if it was allowed.
 -- TODO: this doesn't use IO, just the evaluator. Since the addition of existential and universal quantification,
 -- we should move this (and probably also other users of eval) into IO, because not all expressions can be evaluated anymore.
-instance (Ord loc, Ord i, Ord o, STSFoo it loc i o (InputAttempt i) o) => IOTransitionSemantics it loc i o (IFGateValue i o) where
+instance (Ord loc, Ord i, Ord o, IsSTS it loc i o (InputAttempt i) o) => IOTransitionSemantics it loc i o (IFGateValue i o) where
   ioTakeTransition (IntrpState _ stateVal) alph (GateValue (In (InputAttempt(i, False))) gateVals) m =
     case asTransition alph (coerceIO (GateValue (In (InputAttempt (i, True))) gateVals) alph) of
       Nothing -> error "TransitionSemantics IFGateValue: error"
@@ -644,7 +644,7 @@ instance (Ord loc, Ord i, Ord o, STSFoo it loc i o (InputAttempt i) o) => IOTran
 ------------------------------------
 -- STS input-failure + quiescence --
 ------------------------------------
-instance (Ord loc, Ord i, Ord o, STSFoo it loc i o (InputAttempt i) (Suspended o)) => IOTransitionSemantics it loc i o (SuspendedIFGateValue i o) where
+instance (Ord loc, Ord i, Ord o, IsSTS it loc i o (InputAttempt i) (Suspended o)) => IOTransitionSemantics it loc i o (SuspendedIFGateValue i o) where
     ioTakeTransition (IntrpState loc stateVal) alph (GateValue (Out Quiescence) _) m = do
         qui <- hasSymbolicQuiescence stateVal (Map.fromSet m alph)
         return $ LocationMove $ if qui then BM.ordReturn loc else forbidden
@@ -727,7 +727,7 @@ prettyPrintIntrp intrp = "current state configuration: " ++ printStateConf ++ "\
 sanityCheckLTS :: (Show loc, Show i, Show o, Show (M it (tdest, loc)), BM.BoundedConfiguration (M it), Ord loc, Foldable (M it), T it i o ~ IOAct i o, tdest ~ Tdest it)
             => AutIntrpr it loc i o -> Bool
 sanityCheckLTS = sanityCheckInternal isInput
-sanityCheckSTS :: (Show loc, Show i, Show o, STSFoo it loc i o i' o')
+sanityCheckSTS :: (Show loc, Show i, Show o, IsSTS it loc i o i' o')
             => AutIntrpr it loc i o -> Bool
 sanityCheckSTS intrpr = sanityCheckInternal isInputInteract intrpr && initialOnlyLocation
   where
