@@ -2,6 +2,8 @@
 {-# LANGUAGE GeneralizedNewtypeDeriving #-}
 {-# LANGUAGE DeriveFoldable #-}
 {-# LANGUAGE ConstraintKinds #-}
+{-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE QuantifiedConstraints #-}
 
 {- |
     A /bounded monad/ is a type constructor which represents the observable perspective on the state of an automaton, also called a
@@ -51,6 +53,7 @@ isSpecified,
 isIndefinite,
 isConclusive,
 -- ** Utility types
+BoundedTraversable,
 BoundedMonad,
 BoundedFunctor,
 -- ** General non-determinism
@@ -233,8 +236,8 @@ data Specifiedness = Underspecified | Forbidden | Indefinite deriving (Eq, Ord, 
 {-|
     Specifiedness configurations are state configurations which have a representation for forbidden and underspecified configurations.
 -}
-class BoundedConfiguration m where
-    forbidden :: m t -- ^ The forbidden state configuration. 
+class (forall a. Show a => Show (m a)) => BoundedConfiguration m where
+    forbidden :: m t -- ^ The forbidden state configuration.
     underspecified :: m t -- ^ The underspecified state configuration.
     isForbidden :: m t -> Bool -- ^ Is this state configuration forbidden?
     isUnderspecified :: m t -> Bool -- ^ Is this state configuration underspecified?
@@ -262,6 +265,9 @@ isAllowed = not . isForbidden
 isSpecified :: (BoundedConfiguration m) => m t -> Bool
 isSpecified = not . isUnderspecified
 
+-- | Abbreviation for types which are bounded configurations, Traversables, and Monads.
+type BoundedTraversable m = (BoundedConfiguration m, OM.OrdTraversable m, OM.OrdMonad m)
+
 -- | Abbreviation for types which are both bounded configurations and Monads.
 type BoundedMonad m = (BoundedConfiguration m, OM.OrdMonad m)
 
@@ -280,9 +286,11 @@ class MeetSemiLattice a where
 --instance Lattice a => JoinSemiLattice a where
 --    join = (L.\/)
 
-class BooleanConfiguration m where -- TODO: possibly this class can be less ad-hoc, e.g. via some lattice-theoretic concept
-    asExpr :: m (E.Expr Bool) -> E.Expr Bool
-    asBool :: m Bool -> Bool
+class BooleanConfiguration m where
+  -- TODO: possibly this class can be less ad-hoc, e.g. via some lattice-theoretic concept
+  -- maybe abstracting over Bool / Expr Bool, to any f a that's a BoundedLattice
+  asExpr :: m (E.Expr Bool) -> E.Expr Bool
+  asBool :: m Bool -> Bool
 
 instance BooleanConfiguration Det where
     asExpr (Det q) = q

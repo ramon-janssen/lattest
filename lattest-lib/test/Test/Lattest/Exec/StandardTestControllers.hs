@@ -7,23 +7,23 @@ where
 
 import Test.HUnit hiding (Path, path)
 
-import Test.Lattest.Model.StandardAutomata(IF(..),OF(..),StateF,sf)
+import Test.Lattest.Model.StandardAutomata(IF(..),OF(..),sf, StateF)
 
 -- TODO prototype imports, (re)move or insert into alphabetical order
 import Lattest.Exec.StandardTestControllers
-import Lattest.Exec.Testing(TestController(..), Verdict(..), Verdict(Pass), runLTSTester)
+import Lattest.Exec.Testing(Verdict(..), Verdict(Pass), runLTSTester, TestController)
 import Lattest.Model.BoundedMonad(isConclusive, isForbidden)
-import qualified Lattest.Model.BoundedMonad as BM (FreeLattice)
-import Lattest.Model.StandardAutomata(interpretQuiescentInputAttemptConcrete)
+import Lattest.Model.StandardAutomata(interpretQuiescentInputAttemptFree, ConcreteSuspInputAttemptFree)
 import Lattest.Model.Alphabet(IOAct(..), Suspended(..), SuspendedIF, InputAttempt(..))
 import Lattest.Adapter.Adapter(Adapter(..))
-import System.Random(StdGen, mkStdGen)
+import System.Random(mkStdGen, StdGen)
 import qualified Data.Map as Map (Map, fromList)
 import Lattest.Adapter.StandardAdapters(pureAdapter)
+import Lattest.Model.Automaton (Intrpr(..))
 
 nrSteps :: Int
 nrSteps = 50
-testSelector :: TestController BM.FreeLattice StateF StateF (IOAct IF OF) () (SuspendedIF IF OF) ((((StdGen, Int), [SuspendedIF IF OF]), Maybe (BM.FreeLattice StateF)), Maybe (BM.FreeLattice StateF)) (Maybe IF) (([SuspendedIF IF OF], Maybe (BM.FreeLattice StateF)), Maybe (BM.FreeLattice StateF))
+testSelector :: TestController ConcreteSuspInputAttemptFree StateF IF OF ((((StdGen, Int), [Act ConcreteSuspInputAttemptFree IF OF]), Maybe (M ConcreteSuspInputAttemptFree (Q ConcreteSuspInputAttemptFree StateF))), Maybe (M ConcreteSuspInputAttemptFree (Q ConcreteSuspInputAttemptFree StateF))) (Maybe IF) (([Act ConcreteSuspInputAttemptFree IF OF], Maybe (M ConcreteSuspInputAttemptFree (Q ConcreteSuspInputAttemptFree StateF))), Maybe (M ConcreteSuspInputAttemptFree (Q ConcreteSuspInputAttemptFree StateF)))
 testSelector = randomTestSelectorFromSeed 456 `untilCondition` stopAfterSteps nrSteps
                 `observingOnly` traceObserver `andObserving` stateObserver `andObserving` inconclusiveStateObserver
 
@@ -47,7 +47,7 @@ impFDetCorrect = pureAdapter (mkStdGen 123) 0.5 tFDetCorrect Q0fd
 testRandomFCorrect :: Test
 testRandomFCorrect = TestCase $ do
     imp <- impFDetCorrect
-    let model = interpretQuiescentInputAttemptConcrete sf
+    let model = interpretQuiescentInputAttemptFree sf
     (verdict, ((observed, maybeMq), _)) <- runLTSTester model testSelector imp
     assertEqual "testRandomFCorrect should pass" Pass verdict
     assertEqual "incorrect number of observations made" nrSteps (length observed)
@@ -63,7 +63,7 @@ impFDetIncorrectOutput = pureAdapter (mkStdGen 123) 0.5 tFDetIncorrectOutput Q0f
 testRandomFIncorrectOutput :: Test
 testRandomFIncorrectOutput = TestCase $ do
     imp <- impFDetIncorrectOutput
-    let model = interpretQuiescentInputAttemptConcrete sf
+    let model = interpretQuiescentInputAttemptFree sf
     (verdict, ((observed, maybeMq), maybePrvMq)) <- runLTSTester model testSelector imp
     let prev = last $ init observed
     assertEqual "testRandomFIncorrectOutput should fail" Fail verdict
@@ -85,7 +85,7 @@ impFDetIncorrectInput = pureAdapter (mkStdGen 123) 0.5 tFDetIncorrectInput Q0fd
 testRandomFIncorrectInput :: Test
 testRandomFIncorrectInput = TestCase $ do
     imp <- impFDetIncorrectInput
-    let model = interpretQuiescentInputAttemptConcrete sf
+    let model = interpretQuiescentInputAttemptFree sf
     (verdict, ((observed, maybeMq), _)) <- runLTSTester model testSelector imp
     let prev = last $ init observed
     assertEqual "testRandomFIncorrectInput should fail" Fail verdict

@@ -5,7 +5,7 @@ module Test.Lattest.Model.TransitionSemantics
   where
 import Lattest.Model.Alphabet (IOAct(..), Suspended (..), SymInteract (..), IOSymInteract, SymGuard, GateValue (..), InputAttempt (..))
 import Lattest.Model.BoundedMonad
-import Lattest.Model.StandardAutomata (automaton, nonDetConcTransFromMRel, interpretQuiescentConcrete, nonDetSymTransFromMRel, interpretSTSQuiescent, interpretInputAttemptConcrete, interpretSTSInputAttempt)
+import Lattest.Model.StandardAutomata (automaton, nonDetConcTransFromMRel, nonDetSymTransFromMRel, interpretQuiescentConcreteFree, interpretSTSQuiescentFree, interpretInputAttemptConcreteFree, interpretSTSInputAttemptFree)
 import Lattest.Model.Automaton (after, AutIntrpr (..), IntrpState (..), IOAfter (..))
 import Test.HUnit.Base
 import Lattest.Model.Symbolic.Expr (Type(..), Variable (..), noAssignment, sTrue, VarModel, int, emptyValuation, sVar, (.<), (.>), sFalse)
@@ -194,7 +194,7 @@ alphabet = [In 1, In 2, Out 2, Out 3]
 expectQuiescentAfterIn1 :: [(ABCD, IOAct Int Int, FreeLattice ABCD)] -> Expected -> IO ()
 expectQuiescentAfterIn1 switches ex =
   let syn = automaton (atom A) alphabet (nonDetConcTransFromMRel switches)
-      intrpr = interpretQuiescentConcrete syn
+      intrpr = interpretQuiescentConcreteFree syn
       intrprIn1 = after intrpr (In 1)
       intrprIn1Q = after intrprIn1 (Out Quiescence)
       intrprIn1Out n = after intrprIn1 (Out (OutSusp n))
@@ -215,7 +215,7 @@ expectQuiescenceAfterIn1STS :: [(ABCD, IOSymInteract Int Int, FreeLattice (SymGu
 expectQuiescenceAfterIn1STS switches ex = do
   let syn = automaton (atom A) (map (`SymInteract` [Some x]) alphabet) (nonDetSymTransFromMRel switches)
       initial = emptyValuation
-      intrpr = interpretSTSQuiescent syn initial
+      intrpr = interpretSTSQuiescentFree syn initial
   intrprIn1 <- ioAfter intrpr (GateValue (In 1) [int 1])
   intrprIn1Q <- ioAfter intrprIn1 (GateValue (Out Quiescence) [])
   intrprIn1Out <- ioAfter intrprIn1 (GateValue (Out (OutSusp 2)) [int 2])
@@ -400,7 +400,7 @@ stsDisjunctionIFTest = TestCase do
 expectIF :: [(ABCD, IOAct Int Int, FreeLattice ABCD)] -> ExpectIF -> IO ()
 expectIF switches ex = do
   let syn = automaton (atom A) alphabet (nonDetConcTransFromMRel switches)
-      intrpr = interpretInputAttemptConcrete syn
+      intrpr = interpretInputAttemptConcreteFree syn
       intrprIn1 = after intrpr (In $ InputAttempt (1, True))
       intrprIn1In2Succ = after intrprIn1 (In $ InputAttempt (2, True))
       intrprIn1In2Fail = after intrprIn1 (In $ InputAttempt (2, False))
@@ -427,7 +427,7 @@ expectIFSTS :: [(ABCD, IOSymInteract Int Int, FreeLattice (SymGuard, VarModel, A
 expectIFSTS switches ex = do
   let syn = automaton (atom A) (map (`SymInteract` [Some x]) alphabet) (nonDetSymTransFromMRel switches)
       initial = emptyValuation
-      intrpr = interpretSTSInputAttempt syn initial
+      intrpr = interpretSTSInputAttemptFree syn initial
   intrprIn1 <- ioAfter intrpr (GateValue (In $ InputAttempt (1, True)) [int 1])
   intrprIn1In2Succ <- ioAfter intrprIn1 (GateValue (In $ InputAttempt (2, True)) [int 1])
   intrprIn1In2Fail <- ioAfter intrprIn1 (GateValue (In $ InputAttempt (2, False)) [int 1])

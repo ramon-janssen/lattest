@@ -201,6 +201,7 @@ solveGuardAmong extraSolutions vars guard = StateT $ \randomgen ->
     hasMultipleValues :: Some Variable -> Bool
     hasMultipleValues (Some var) = case varType var of
       E.UnitType -> False
+      E.TupleType a b -> hasMultipleValues (Some $ InteractionVariable (varName var) a) || hasMultipleValues (Some $ InteractionVariable (varName var) b)
       _ -> True
 
     atleastoneisdifferent :: Valuation -> SymGuard
