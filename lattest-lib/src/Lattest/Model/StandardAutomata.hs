@@ -20,6 +20,9 @@
 module Lattest.Model.StandardAutomata (
 -- * Automaton construction
 automaton,
+automaton',
+mkAutomaton,
+mkAutomaton',
 -- * Sequential composition
 sequentiallyAt,
 sequentiallyAtPruned,
@@ -118,7 +121,7 @@ where
 
 import Lattest.Model.Alphabet (IOAct(..), IOSuspAct, IFAct, SuspendedIF, SymInteract (..), IOSymInteract, SymGuard, GateValue, SuspendedIFGateValue, IOSuspGateValue, isOutputInteract, IFGateValue, IOGateValue)
 import Lattest.Model.BoundedMonad (Det(..), BoundedMonad, FreeLattice, atom, top, bot, (\/), (/\), JoinSemiLattice, BoundedConfiguration, MeetSemiLattice)
-import Lattest.Model.Automaton (AutSyntax (..), automaton, AutIntrpr (..), interpret, Completable, implicitDestination,IntrpState(..),STStdest (..), transRel,syntacticAutomaton, reachable, stsTLoc, Intrpr(..), sanityCheckLTS, sanityCheckSTS, AllOrd)
+import Lattest.Model.Automaton (AutSyntax (..), automaton, AutIntrpr (..), interpret, Completable, implicitDestination,IntrpState(..),STStdest (..), transRel,syntacticAutomaton, reachable, stsTLoc, Intrpr(..), sanityCheckLTS, sanityCheckSTS, AllOrd, mkAutomaton', mkAutomaton, automaton')
 import qualified Lattest.Model.BoundedMonad as BM
 import Lattest.Util.Utils(takeArbitrary)
 

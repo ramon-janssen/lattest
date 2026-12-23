@@ -32,6 +32,8 @@ transRel,
 -- ** Constructing Syntactical Automata
 automaton,
 automaton',
+mkAutomaton,
+mkAutomaton',
 -- * Semantical Automaton Model
 -- ** Definition
 AutIntrpr(..),
@@ -77,7 +79,7 @@ where
 
 import Prelude hiding (lookup)
 
-import Lattest.Model.BoundedMonad(BoundedMonad, BoundedConfiguration, BooleanConfiguration (..), isForbidden, forbidden, underspecified, isSpecified, BoundedTraversable, asDualExpr)
+import Lattest.Model.BoundedMonad(BoundedMonad, BoundedConfiguration, BooleanConfiguration, isForbidden, forbidden, underspecified, isSpecified, (#>>), BoundedTraversable, asDualExpr, asBool)
 import qualified Lattest.Model.BoundedMonad as BM
 import Lattest.Model.Alphabet(IOAct(In,Out),isOutput,IOSuspAct,Suspended(Quiescence),IFAct,InputAttempt(..),fromSuspended,asSuspended,fromInputAttempt,asInputAttempt,SuspendedIF,asSuspendedInputAttempt,fromSuspendedInputAttempt,
     SymInteract(..),IOSymInteract,GateValue(..), IOGateValue, IOSuspGateValue, IFGateValue, SuspendedIFGateValue, SymGuard, isOutputInteract, interactionGate, isInputInteract, isInput)
@@ -145,6 +147,25 @@ automaton mqi alphFld transRel' = Automaton mqi alph trans'
 -- | Construct an automaton from an initial state and a transition mapping
 automaton' :: (BoundedMonad m, Completable t, Ord t) => loc -> Set t -> (loc -> Map t (m (tdest, loc))) -> AutSyntax m loc t tdest
 automaton' = automaton . BM.ordReturn
+
+-- | Construct an automaton from an initial state configuration and a transition mapping. This version infers the alphabet based on syntactically reachable transitions.
+mkAutomaton :: forall m loc t tdest. (BoundedConfiguration m, Completable t, Ord t, Foldable m, Ord loc) => m loc -> (loc -> Map t (m (tdest, loc))) -> AutSyntax m loc t tdest
+mkAutomaton mqi transRel' = automaton mqi alph transRel'
+  where
+    alph = getAlph mempty (Set.fromList $ Foldable.toList mqi)
+    getAlph :: Set.Set loc -> Set.Set loc -> Set.Set t
+    getAlph seen frontier
+     | null frontier = mempty
+     | otherwise = let
+      newSeen = seen `Set.union` frontier
+      transitions = frontier #>> (Set.fromList . Map.keys . transRel')
+      locations = frontier #>> (Set.unions . Set.fromList . map (Set.fromList . map snd . Foldable.toList) . Map.elems . transRel')
+      newFrontier = locations `Set.difference` newSeen
+      in transitions `Set.union` getAlph newSeen newFrontier
+
+-- | Construct an automaton from an initial state and a transition mapping. This version infers the alphabet based on syntactically reachable transitions.
+mkAutomaton' :: (BoundedMonad m, Completable t, Ord t, Foldable m, Ord loc) => loc -> (loc -> Map t (m (tdest, loc))) -> AutSyntax m loc t tdest
+mkAutomaton' = mkAutomaton . BM.ordReturn
 
 {- |
     The transition relation as a function. Note that this function is partial, and only defined for transition labels in the alphabet of the

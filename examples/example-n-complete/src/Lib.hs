@@ -29,10 +29,9 @@ Just trans = detConcTransFromRel
         (Confirmed1, In (-1), PickEither),
         (Confirmed2, In (-2), PickEither)
     ]
-alphabet = ioAlphabet [0, -1, -2] [1, 2]
 initialConfiguration = pure PickEither
 
-spec = automaton initialConfiguration alphabet trans
+spec = mkAutomaton initialConfiguration trans
 
 nrSteps = 10
 seed = 456

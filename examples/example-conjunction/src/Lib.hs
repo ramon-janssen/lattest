@@ -5,7 +5,7 @@ module Lib
 
 import Lattest.Model.Alphabet(IOAct(..))
 import Lattest.Adapter.StandardAdapters(Adapter,connectJSONSocketAdapterAcceptingInputs,withQuiescenceMillis)
-import Lattest.Model.StandardAutomata(automaton, ioAlphabet, nonDetConcTransFromMRel, atom, top, (\/), (/\), FreeLattice, interpretQuiescentConcreteFree,)
+import Lattest.Model.StandardAutomata(mkAutomaton, nonDetConcTransFromMRel, atom, top, (\/), (/\), FreeLattice, interpretQuiescentConcreteFree,)
 import Lattest.Exec.StandardTestControllers
 import Lattest.Exec.Testing(runLTSTester)
 import Data.Aeson(FromJSON, ToJSON)
@@ -50,8 +50,7 @@ tG =nonDetConcTransFromMRel
         (Q9G, Out TM, q10G),
         (Q10G, In Take, q1G /\ q3G /\ q5G /\ q8G)
     ]
-menuG = ioAlphabet [On, A, B,Take] [C, T, CM, TM]
-sG = automaton q0G menuG tG
+sG = mkAutomaton q0G tG
 
 nrSteps = 50
 testSelector = randomTestSelectorFromSeed 456 `untilCondition` stopAfterSteps nrSteps `withSideEffect` printState `withSideEffect` printActions `observingOnly` traceObserver `andObserving` stateObserver
