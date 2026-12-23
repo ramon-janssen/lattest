@@ -7,6 +7,12 @@ and this project adheres to the
 [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
 ## Unreleased
+- Added helper functions to simplify automaton construction, such as mkAutomaton and constructing transitions from a list of tuples for STSs.
+- Added a parser from JSON for LTS automata, mirroring the format for STSs.
+- Split variables into Interaction and Location variables explicitly.
+- Refactored the type variables of AutIntrpr and some type classes, and added more specific 'interpret' variations.
+  This should lead to simpler code, but is a breaking change for many type signatures.
+- Fixed a correctness bug relating to acceptance of quiescence (observing non-action of the SUT).
 
 ## 0.2.1 - 2026-11-18
 - Fix: Also package non-source files in test/
