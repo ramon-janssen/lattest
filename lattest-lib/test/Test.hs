@@ -1,13 +1,14 @@
 import Test.Lattest.Adapter.StandardAdapters
-import Test.Lattest.Exec.StandardTestControllers
 import Test.Lattest.Exec.NComplete
+import Test.Lattest.Exec.StandardTestControllers
 import Test.Lattest.Exec.Testing
 import Test.Lattest.Model.BoundedMonad
 import Test.Lattest.Model.Internal.MCDCGeneration
-import Test.Lattest.Model.StandardAutomata
 import Test.Lattest.Model.STSTest
+import Test.Lattest.Model.StandardAutomata
 import Test.Lattest.Model.Symbolic.Expr
 import Test.Lattest.Model.Symbolic.MCDCSTS
+import Test.Lattest.Model.TransitionSemantics
 import Test.Lattest.Util.ModelParsingUtils
 import Test.Lattest.Util.LTSJSONParserTest
 import Test.Lattest.Util.STSJSONParserTest
@@ -148,12 +149,13 @@ makeHUnitTests regenerate = do
         testSTSJSONParserGateIdDup,
         testCoverageCheckerIsExhaustive,
         testSTSJSONWriterComposedConjunction,
+        testLatticeCoffeeSTS,
+        ifqTests,
         testLTSJSONParserNominal,
         testLTSJSONParserMultipleInitial,
         testLTSJSONParserUnknownGate,
         testLTSJSONParserMissingSwitches,
-        testLTSJSONParserInvalidLocationId,
-        testLatticeCoffeeSTS
+        testLTSJSONParserInvalidLocationId
         ]
         ++ testLatticeSTS
         ++ testLatticeSTSQuiescence

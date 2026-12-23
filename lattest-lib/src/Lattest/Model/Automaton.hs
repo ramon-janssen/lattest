@@ -77,7 +77,7 @@ where
 
 import Prelude hiding (lookup)
 
-import Lattest.Model.BoundedMonad(BoundedMonad, BoundedConfiguration, BooleanConfiguration (..), isForbidden, forbidden, underspecified, isSpecified, asExpr, BoundedTraversable, asDualExpr)
+import Lattest.Model.BoundedMonad(BoundedMonad, BoundedConfiguration, BooleanConfiguration (..), isForbidden, forbidden, underspecified, isSpecified, BoundedTraversable, asDualExpr)
 import qualified Lattest.Model.BoundedMonad as BM
 import Lattest.Model.Alphabet(IOAct(In,Out),isOutput,IOSuspAct,Suspended(Quiescence),IFAct,InputAttempt(..),fromSuspended,asSuspended,fromInputAttempt,asInputAttempt,SuspendedIF,asSuspendedInputAttempt,fromSuspendedInputAttempt,
     SymInteract(..),IOSymInteract,GateValue(..), IOGateValue, IOSuspGateValue, IFGateValue, SuspendedIFGateValue, SymGuard, isOutputInteract, interactionGate, isInputInteract, isInput)
@@ -85,7 +85,6 @@ import Lattest.Model.Symbolic.SolveSymPrim(substituteInGuard, evaluateGuard, isG
 import Lattest.Util.Utils((&&&), takeArbitrary)
 
 import Control.Exception(throw,Exception)
-
 
 import qualified Data.Foldable as Foldable
 import Data.Functor.Identity(Identity(Identity), runIdentity)
@@ -106,8 +105,6 @@ import Lattest.Model.Symbolic.Internal.ExprImpls (insertIntoValuation')
 import Data.Kind (Type)
 import Data.Type.Equality ((:~:)(..))
 import Data.GADT.Compare (GEq(..))
-import Control.Monad.Extra (anyM)
-import Data.Bifunctor (Bifunctor(..))
 
 type AllOrd loc i o = (Ord loc, Ord i, Ord o)
 
@@ -542,7 +539,7 @@ instance (Ord g, TransitionMapping g g') => TransitionMapping (SymInteract g) (G
                 <> List.intercalate ", " (map (\(Some (Constant v)) -> show v) vals)
                 <> "]"
 
--- note: This purposely does not use TransitionMapping (i.e. 'g' is IOAct i o),
+-- note: This purposely does not use TransitionMapping (i.e. 'GateValue g' is Act it i o),
 -- restricting it to STSs without quiescence and/or input-failure. Supporting those would typecheck, but not behave as intended
 -- (it'd be similar to removing the re-implementation of takeTransition from the quiescent and/or input-failured instances for LTSs)
 instance (Ord loc, Completable (GateValue g), Ord i, Ord o, IsSTS it loc i o i o, Act it i o ~ GateValue g) => TransitionSemantics it loc i o (GateValue g) where
@@ -604,17 +601,17 @@ instance (Ord loc, Ord i, Ord o, IsSTS it loc i o i (Suspended o)) => IOTransiti
 
 hasSymbolicQuiescence :: (BoundedTraversable m, BooleanConfiguration m) => Valuation -> Map (IOSymInteract i o) (m (STStdest, loc)) -> IO Bool
 hasSymbolicQuiescence stateVal m = do
-    let syntacticallySpecifiedOutputs = filter (isOutputInteract . fst &&& not . isForbidden . snd) (Map.toList m)
-        outputsAndCombinedGuards = second (asDualExpr . BM.ordMap (substituteInGuard stateVal . tdestlocToGuard)) <$> syntacticallySpecifiedOutputs
-    not <$> anyM (\(SymInteract _ vars, guard) -> isGuardSatisfiable vars guard) outputsAndCombinedGuards
-    where
+  let syntacticallySpecifiedOutputs = filter (isOutputInteract . fst &&& not . isForbidden . snd) (Map.toList m)
+  areOutputsSatisfiable <- traverse
+    (\(SymInteract _ vars, mtdestloc) -> asBool <$> BM.ordTraverse (isGuardSatisfiable vars . substituteInGuard stateVal . tdestlocToGuard) mtdestloc)
+    syntacticallySpecifiedOutputs
+  return $ all not areOutputsSatisfiable
+  where
     tdestlocToGuard (STSLoc (guard, _), _) = guard
 
 -----------------------
 -- STS input-failure --
 -----------------------
-
--- Apparently, a failed input is a win for the SUT if it was not allowed, and a win for the tester if it was allowed.
 -- TODO: this doesn't use IO, just the evaluator. Since the addition of existential and universal quantification,
 -- we should move this (and probably also other users of eval) into IO, because not all expressions can be evaluated anymore.
 instance (Ord loc, Ord i, Ord o, IsSTS it loc i o (InputAttempt i) o) => IOTransitionSemantics it loc i o (IFGateValue i o) where
@@ -624,8 +621,7 @@ instance (Ord loc, Ord i, Ord o, IsSTS it loc i o (InputAttempt i) o) => IOTrans
       Just interact'@(SymInteract _ gateVars) ->
         let gateVal = buildGateValuation gateVars gateVals
             mtdestloc = m interact'
-            --TODO: check asExpr vs asDualExpr vs asBool on isSatisfiable atoms
-            guard = asExpr $ tdestlocToGuard BM.<#> mtdestloc
+            guard = asDualExpr $ tdestlocToGuard BM.<#> mtdestloc
             guardVal = evaluateGuard $ substituteInGuard gateVal $ substituteInGuard stateVal guard
         in return $ LocationMove $ if isSpecified mtdestloc && guardVal
                                     then forbidden
@@ -654,8 +650,7 @@ instance (Ord loc, Ord i, Ord o, IsSTS it loc i o (InputAttempt i) (Suspended o)
             Just interact'@(SymInteract _ gateVars) ->
                 let gateVal = buildGateValuation gateVars gateVals
                     mtdestloc = m interact'
-                    --TODO
-                    guard = asExpr $ tdestlocToGuard BM.<#> mtdestloc
+                    guard = asDualExpr $ tdestlocToGuard BM.<#> mtdestloc
                     guardVal = evaluateGuard $ substituteInGuard gateVal $ substituteInGuard stateVal guard
                 in return $ LocationMove $ if isSpecified mtdestloc && guardVal
                     then forbidden
