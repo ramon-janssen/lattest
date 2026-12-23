@@ -5,7 +5,7 @@ module Lib
 
 import Lattest.Model.Alphabet(IOAct(..))
 import Lattest.Adapter.StandardAdapters(Adapter,connectJSONSocketAdapterAcceptingInputs,withQuiescenceMillis)
-import Lattest.Model.StandardAutomata(automaton, ioAlphabet, nonDetConcTransFromMRel,interpretQuiescentConcrete, atom, top, (\/), (/\), FreeLattice,)
+import Lattest.Model.StandardAutomata(mkAutomaton, nonDetConcTransFromMRel,interpretQuiescentConcrete, atom, top, (\/), (/\), FreeLattice,)
 import Lattest.Exec.StandardTestControllers
 import Lattest.Exec.Testing(runTester, runLTSTester)
 import Data.Aeson(FromJSON, ToJSON)
