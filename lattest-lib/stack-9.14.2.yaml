@@ -1,0 +1,7 @@
+-- TODO: this doesn't work yet, because several of our dependencies are not yet in stackage for 9.14.2.
+-- The main blocker seems to be https://github.com/haskell-suite/haskell-src-exts/issues/486,
+-- which (directly or indirectly) blocks a lot of packages currently.
+resolver: nightly-2026-12-22
+packages:
+- .
+extra-deps:

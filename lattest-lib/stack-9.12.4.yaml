@@ -1,5 +1,0 @@
-resolver: nightly-2026-11-11
-packages:
-- .
-extra-deps:
-- sbv-14.8
