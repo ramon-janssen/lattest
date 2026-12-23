@@ -45,7 +45,7 @@ stsExample =
           ,(0,coffee,coffeeGuard,noAssignment,2)
           ,(1,ok,okGuard,noAssignment,0)
           ]
-    in automaton initConf (Set.fromList [water,ok,coffee]) switches
+    in mkAutomaton initConf switches
 
 stsExampleInitAssign = Valuation $ DMap.singleton xvar (Constant 0)
 

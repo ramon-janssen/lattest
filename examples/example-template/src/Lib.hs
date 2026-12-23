@@ -25,10 +25,9 @@ Just trans = detConcTransFromRel
         (Confirmed1, In 1, PickEither),
         (Confirmed2, In 2, PickEither)
     ]
-alphabet = ioAlphabet [0, 1, 2] [1, 2]
 initialConfiguration = Det PickEither
 
-syn = automaton initialConfiguration alphabet trans
+syn = mkAutomaton initialConfiguration trans
 
 nrSteps = 50
 testSelector = randomTestSelectorFromSeed 456 `untilCondition` stopAfterSteps nrSteps `withSideEffect` printActions `observingOnly` traceObserver `andObserving` stateObserver
